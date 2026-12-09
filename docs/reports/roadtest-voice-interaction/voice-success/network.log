@@ -1,0 +1,3 @@
+Desktop: POST /api/assistant intercepted and fulfilled with a deterministic attendance response (200).
+Captured request body: {"message":"Show my DBMS attendance","history":[]}
+Mobile: transcript entry was tested; no assistant request was made.

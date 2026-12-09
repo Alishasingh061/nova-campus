@@ -1,0 +1,3 @@
+PASS at desktop viewport.
+The recognition stub returned no result and ended after Stop voice input. NOVA displayed "No speech was detected. Try again or type your request." Text input remained enabled.
+Evidence: 01-empty-transcript.png.

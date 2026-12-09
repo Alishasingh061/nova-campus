@@ -1,0 +1,2 @@
+Two POST /api/assistant requests were intercepted and fulfilled with deterministic attendance fixtures (200), one at each viewport.
+Captured request body per viewport: {"message":"Show my DBMS attendance","history":[]}

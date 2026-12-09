@@ -1,0 +1,4 @@
+export const MAX_MESSAGE_LENGTH = 2_000;
+export const MAX_HISTORY_MESSAGES = 8;
+export const MAX_HISTORY_MESSAGE_LENGTH = 800;
+export const MAX_CONTEXT_MESSAGES = 1;

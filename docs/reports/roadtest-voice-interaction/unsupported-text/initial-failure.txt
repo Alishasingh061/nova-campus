@@ -1,0 +1,3 @@
+Initial pre-fix run: after speech APIs were disabled, entering and sending text failed to reach the mocked assistant route; the draft stayed in the input and no response appeared. The simulated browser exposed a speechSynthesis property with an undefined value, which passed the old "speechSynthesis" in window guard and then threw when cancel() was called.
+Fix: use optional speechSynthesis capability checks and optional cancel().
+The initial browser assertion timed out before a screenshot could be captured. The failed tool output is retained in the session conversation; successful desktop and mobile reruns have screenshots in this directory.

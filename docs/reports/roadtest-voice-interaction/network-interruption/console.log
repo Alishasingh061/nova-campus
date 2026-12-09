@@ -1,0 +1,1 @@
+Expected negative-path browser console message from the deliberately aborted mock request: "Failed to load resource: net::ERR_FAILED". No uncaught application page error was observed.

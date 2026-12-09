@@ -1,0 +1,3 @@
+PASS at 1440x900 and 390x844.
+Recognition and synthesis APIs were removed/disabled in the isolated page. The microphone control was disabled with an unavailable label; text entry produced a mocked assistant response. The text equivalent remained visible and no read-aloud button was rendered. No horizontal overflow observed.
+Evidence: 01-desktop-text-fallback.png, 02-mobile-text-fallback.png.

@@ -1,0 +1,3 @@
+PASS at desktop viewport.
+The mocked POST /api/assistant request was deliberately aborted. NOVA showed a recoverable message and restored "Show my DBMS attendance" to the input for retry.
+Evidence: 01-recoverable-error.png.

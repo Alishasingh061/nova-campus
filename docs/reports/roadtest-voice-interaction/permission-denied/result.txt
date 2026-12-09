@@ -1,0 +1,3 @@
+PASS at 1440x900 and 390x844.
+The recognition stub emitted the Web Speech API not-allowed error. NOVA displayed the microphone-permission-denied message, left text entry enabled, and enabled Send after text was entered. No assistant request was made.
+Evidence: 01-desktop-denied.png, 02-mobile-denied.png.

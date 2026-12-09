@@ -1,0 +1,4 @@
+PASS
+Desktop: scripted Web Speech API produced "Show my DBMS attendance"; stopping placed the transcript in the labelled input and sending produced one mocked POST /api/assistant with that message. Read aloud produced one speech invocation; Stop speaking cancelled it and text remained visible.
+Mobile: the transcript populated the input at 390x844 with no horizontal overflow.
+Evidence: 01-desktop-transcript.png, 02-mobile-transcript.png, 03-desktop-spoken-response.png.

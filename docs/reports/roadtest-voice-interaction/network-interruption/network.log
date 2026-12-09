@@ -1,0 +1,1 @@
+POST /api/assistant was deliberately aborted by the test route. The browser automation did not expose a requestfailed event for this route; the UI recovery assertion passed.
