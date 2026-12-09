@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import AttendanceClient from "../../components/AttendanceClient";
 import PortalShell from "../../components/PortalShell";
 import { requirePageUser } from "../../lib/auth";
@@ -6,12 +7,16 @@ import {
   getStudentAttendanceSummary,
 } from "../../lib/portal-data";
 
+export const metadata: Metadata = { title: "Attendance" };
+
 export default async function AttendancePage() {
   const user = await requirePageUser("/attendance");
-  const notifications = await getNotificationsForUser(user.id);
   const targetStudentId =
     user.role === "student" ? user.id : "user-demo-student";
-  const summary = await getStudentAttendanceSummary(targetStudentId);
+  const [notifications, summary] = await Promise.all([
+    getNotificationsForUser(user.id),
+    getStudentAttendanceSummary(targetStudentId),
+  ]);
 
   return (
     <PortalShell user={user} unreadNotifications={notifications.unreadCount}>

@@ -143,7 +143,7 @@ export default function SettingsClient({
           <p role="alert" className="mt-3 text-xs font-medium text-notice">{error}</p>
         )}
         {message && (
-          <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-brand">
+          <p role="status" aria-live="polite" className="mt-3 flex items-center gap-1.5 text-xs font-medium text-brand">
             <CheckCircle2 size={14} aria-hidden="true" />
             {message}
           </p>

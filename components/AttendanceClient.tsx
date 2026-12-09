@@ -129,7 +129,15 @@ export default function AttendanceClient({
                     {subject.percentage}%
                   </span>
                 </div>
-                <div className="relative h-3 w-full overflow-hidden rounded-full bg-canvas">
+                <div
+                  role="progressbar"
+                  aria-label={`${subject.subjectName} attendance`}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={subject.percentage}
+                  aria-valuetext={`${subject.percentage}% attendance`}
+                  className="relative h-3 w-full overflow-hidden rounded-full bg-canvas"
+                >
                   <div
                     className={`h-full rounded-full transition-all ${
                       subject.isLowAttendance ? "bg-notice" : "bg-brand"
@@ -138,6 +146,7 @@ export default function AttendanceClient({
                   />
                   <div
                     title="75% minimum threshold"
+                    aria-hidden="true"
                     className="absolute top-0 bottom-0 left-[75%] w-0.5 bg-ink/40"
                   />
                 </div>

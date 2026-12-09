@@ -122,7 +122,7 @@ export default function ProfileClient({ user }: { user: SessionUser }) {
         </p>
       )}
       {message && (
-        <p className="flex items-center gap-1.5 text-xs font-medium text-brand">
+        <p role="status" aria-live="polite" className="flex items-center gap-1.5 text-xs font-medium text-brand">
           <CheckCircle2 size={15} aria-hidden="true" />
           {message}
         </p>

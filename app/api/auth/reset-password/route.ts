@@ -39,6 +39,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
+  const passwordHash = await hashPassword(parsed.data.password);
   await withTransaction(db, async (transaction) => {
     await transaction.prepare(
       `
@@ -46,7 +47,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       SET password_hash = ?, updated_at = ?
       WHERE id = ?
     `,
-    ).run(hashPassword(parsed.data.password), nowIso, tokenRow.user_id);
+    ).run(passwordHash, nowIso, tokenRow.user_id);
 
     await transaction.prepare(
       `

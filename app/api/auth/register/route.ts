@@ -41,6 +41,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     return jsonError(500, "ROLE_MISSING", "Student role is not configured.");
   }
 
+  const passwordHash = await hashPassword(password);
   const userId = `user-${randomUUID()}`;
   const now = new Date().toISOString();
 
@@ -57,7 +58,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       ).run(
         userId,
         email,
-        hashPassword(password),
+        passwordHash,
         fullName,
         studentRole.id,
         now,

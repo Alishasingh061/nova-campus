@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Paperclip } from "lucide-react";
@@ -10,6 +11,8 @@ import {
 } from "../../../lib/portal-data";
 import AdminComplaintActions from "../../../components/AdminComplaintActions";
 
+export const metadata: Metadata = { title: "Complaint Details" };
+
 export default async function ComplaintDetailPage({
   params,
 }: {
@@ -17,8 +20,10 @@ export default async function ComplaintDetailPage({
 }) {
   const user = await requirePageUser("/complaints");
   const { id } = await params;
-  const notifications = await getNotificationsForUser(user.id);
-  const detail = await getComplaintDetail(id, user);
+  const [notifications, detail] = await Promise.all([
+    getNotificationsForUser(user.id),
+    getComplaintDetail(id, user),
+  ]);
 
   if (!detail) {
     notFound();
@@ -69,10 +74,14 @@ export default async function ComplaintDetailPage({
           </div>
 
           {/* Visual Progress Tracker */}
-          <div className="mt-6 overflow-x-auto">
+          <div
+            role="group"
+            aria-label="Complaint status progress"
+            className="mt-6 overflow-x-auto"
+          >
+            <p className="sr-only">Current complaint status: {complaint.status}</p>
             <div className="flex min-w-max items-center gap-0">
               {STATUS_ORDER.filter((s) => s !== "Rejected").map((step, index, arr) => {
-                const isActive = complaint.status === step;
                 const isRejected = complaint.status === "Rejected";
                 const stepIndex = STATUS_ORDER.indexOf(step);
                 const isDone = !isRejected && currentStatusIndex > stepIndex;
@@ -93,6 +102,7 @@ export default async function ComplaintDetailPage({
                         {isDone ? "✓" : index + 1}
                       </div>
                       <span
+                        aria-current={isCurrent ? "step" : undefined}
                         className={`mt-1.5 text-center text-[11px] font-medium ${
                           isCurrent ? "text-brand" : isDone ? "text-ink" : "text-muted"
                         }`}

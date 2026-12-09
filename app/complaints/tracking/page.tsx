@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, ClipboardList } from "lucide-react";
 import PortalShell from "../../../components/PortalShell";
@@ -9,13 +10,16 @@ import {
   getNotificationsForUser,
 } from "../../../lib/portal-data";
 
+export const metadata: Metadata = { title: "Complaint Tracking" };
+
 export default async function ComplaintTrackingPage() {
   const user = await requirePageUser("/complaints/tracking");
-  const notifications = await getNotificationsForUser(user.id);
-  const complaints =
+  const [notifications, complaints] = await Promise.all([
+    getNotificationsForUser(user.id),
     user.role === "admin"
-      ? await getComplaintsForAdmin()
-      : await getComplaintsForStudent(user.id);
+      ? getComplaintsForAdmin()
+      : getComplaintsForStudent(user.id),
+  ]);
 
   const pending = complaints.filter((c) =>
     ["Submitted", "Under Review", "In Progress"].includes(c.status),

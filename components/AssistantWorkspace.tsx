@@ -410,9 +410,11 @@ export default function AssistantWorkspace() {
             What can I help you with?
           </h1>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-muted sm:text-base">
-            Ask about fictional attendance data or prepare an attendance support
-            request. Requests are processed by Gemini for intent understanding;
-            no real college system is connected.
+            Ask in your own words by voice or text. NOVA uses Gemini to
+            understand supported attendance requests, asks when it needs
+            clarification, and shows an editable draft before any demo request
+            is confirmed. Transcripts stay editable; no real college system is
+            connected.
           </p>
         </div>
 

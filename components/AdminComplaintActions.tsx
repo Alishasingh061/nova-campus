@@ -73,10 +73,11 @@ export default function AdminComplaintActions({
 
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3">
         <div>
-          <label className="mb-1 block text-xs font-semibold text-ink">
+          <label htmlFor="complaint-update-status" className="mb-1 block text-xs font-semibold text-ink">
             Update Status
           </label>
           <select
+            id="complaint-update-status"
             value={status}
             onChange={(e) => setStatus(e.target.value as ComplaintStatus)}
             className="min-h-9 w-full rounded-xl border border-line bg-surface px-3 text-xs font-medium text-ink"
@@ -88,10 +89,11 @@ export default function AdminComplaintActions({
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold text-ink">
+          <label htmlFor="complaint-department" className="mb-1 block text-xs font-semibold text-ink">
             Assigned Department
           </label>
           <input
+            id="complaint-department"
             type="text"
             value={department}
             onChange={(e) => setDepartment(e.target.value)}
@@ -101,10 +103,11 @@ export default function AdminComplaintActions({
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold text-ink">
+          <label htmlFor="complaint-update-note" className="mb-1 block text-xs font-semibold text-ink">
             Response / Update Note <span className="text-notice">*</span>
           </label>
           <textarea
+            id="complaint-update-note"
             rows={3}
             required
             value={comment}
@@ -116,10 +119,11 @@ export default function AdminComplaintActions({
 
         {(status === "Resolved" || status === "Rejected") && (
           <div>
-            <label className="mb-1 block text-xs font-semibold text-ink">
+            <label htmlFor="complaint-resolution-notes" className="mb-1 block text-xs font-semibold text-ink">
               Resolution Notes
             </label>
             <textarea
+              id="complaint-resolution-notes"
               rows={2}
               value={resolutionNotes}
               onChange={(e) => setResolutionNotes(e.target.value)}
@@ -133,7 +137,7 @@ export default function AdminComplaintActions({
           <p role="alert" className="text-xs font-medium text-notice">{error}</p>
         )}
         {message && (
-          <p className="flex items-center gap-1.5 text-xs font-medium text-brand">
+          <p role="status" aria-live="polite" className="flex items-center gap-1.5 text-xs font-medium text-brand">
             <CheckCircle2 size={14} aria-hidden="true" />
             {message}
           </p>

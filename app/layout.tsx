@@ -3,7 +3,10 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "NOVA Campus",
+  title: {
+    default: "NOVA Campus",
+    template: "%s | NOVA Campus",
+  },
   description:
     "An accessibility-first interaction layer for a small college-services workspace.",
 };

@@ -6,19 +6,10 @@ import {
   getStudentAttendanceSummary,
   getTimetableSlots,
 } from "./portal-data";
+import type { VoiceCommandAction } from "./voice-command-schema";
 import type { ComplaintCategory, SupportedLanguage } from "./portal-schemas";
 
-export type VoiceCommandAction =
-  | { type: "navigate"; path: string; spokenText: string }
-  | { type: "speak"; spokenText: string; navigateTo?: string }
-  | { type: "read_page"; spokenText: string }
-  | {
-      type: "start_complaint_flow";
-      initialCategory?: ComplaintCategory;
-      spokenText: string;
-    }
-  | { type: "logout"; spokenText: string }
-  | { type: "unknown"; spokenText: string };
+export type { VoiceCommandAction } from "./voice-command-schema";
 
 const SUBJECT_ALIASES: Array<{ code: string; patterns: RegExp[] }> = [
   {

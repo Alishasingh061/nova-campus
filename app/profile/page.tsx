@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import PortalShell from "../../components/PortalShell";
 import ProfileClient from "../../components/ProfileClient";
 import { requirePageUser } from "../../lib/auth";
 import { getNotificationsForUser } from "../../lib/portal-data";
+
+export const metadata: Metadata = { title: "My Profile" };
 
 export default async function ProfilePage() {
   const user = await requirePageUser("/profile");

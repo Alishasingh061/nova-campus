@@ -1,5 +1,6 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { MessageSquareWarning, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import PortalShell from "../../components/PortalShell";
 import { requirePageUser } from "../../lib/auth";
 import {
@@ -9,13 +10,16 @@ import {
 } from "../../lib/portal-data";
 import ComplaintsClient from "../../components/ComplaintsClient";
 
+export const metadata: Metadata = { title: "Complaints" };
+
 export default async function ComplaintsPage() {
   const user = await requirePageUser("/complaints");
-  const notifications = await getNotificationsForUser(user.id);
-  const complaints =
+  const [notifications, complaints] = await Promise.all([
+    getNotificationsForUser(user.id),
     user.role === "admin"
-      ? await getComplaintsForAdmin()
-      : await getComplaintsForStudent(user.id);
+      ? getComplaintsForAdmin()
+      : getComplaintsForStudent(user.id),
+  ]);
 
   return (
     <PortalShell user={user} unreadNotifications={notifications.unreadCount}>

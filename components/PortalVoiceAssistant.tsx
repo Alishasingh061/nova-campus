@@ -20,7 +20,7 @@ import {
   type ComplaintPriority,
   type SupportedLanguage,
 } from "../lib/portal-schemas";
-import type { VoiceCommandAction } from "../lib/voice-commands";
+import { parseVoiceCommandResponse } from "../lib/voice-command-schema";
 import useSpeechRecognition from "../hooks/useSpeechRecognition";
 
 function subscribeNoop() {
@@ -56,7 +56,6 @@ export default function PortalVoiceAssistant({
   const [statusMessage, setStatusMessage] = useState<string>(
     "Voice navigation ready. Click the microphone or type a command.",
   );
-  const [spokenResponse, setSpokenResponse] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
 
@@ -99,7 +98,7 @@ export default function PortalVoiceAssistant({
 
   function speakText(text: string, overrideLang?: SupportedLanguage) {
     if (!text) return;
-    setSpokenResponse(text);
+    setStatusMessage(text);
     if (!isTtsSupported || !user.voiceEnabled) {
       return;
     }
@@ -315,8 +314,15 @@ export default function PortalVoiceAssistant({
         return;
       }
 
-      const data = (await response.json()) as { action: VoiceCommandAction };
-      const { action } = data;
+      const payload: unknown = await response.json();
+      const parsedResponse = parseVoiceCommandResponse(payload);
+      if (!parsedResponse) {
+        const msg = "The command service returned an unexpected response.";
+        setStatusMessage(msg);
+        speakText(msg);
+        return;
+      }
+      const { action } = parsedResponse;
 
       if (action.type === "read_page") {
         readCurrentPageSummary();
@@ -325,7 +331,15 @@ export default function PortalVoiceAssistant({
 
       if (action.type === "logout") {
         speakText(action.spokenText);
-        await fetch("/api/auth/logout", { method: "POST" });
+        const logoutResponse = await fetch("/api/auth/logout", {
+          method: "POST",
+        });
+        if (!logoutResponse.ok) {
+          const msg = "Could not sign out right now. Please try again.";
+          setStatusMessage(msg);
+          speakText(msg);
+          return;
+        }
         router.push("/login");
         router.refresh();
         return;
@@ -363,7 +377,8 @@ export default function PortalVoiceAssistant({
 
       setStatusMessage(action.spokenText);
       speakText(action.spokenText);
-    } catch {
+    } catch (error) {
+      console.error("Voice command processing failed.", error);
       setStatusMessage("Network error while evaluating command.");
       speakText("NOVA could not reach the command service. Please try again.");
     } finally {
@@ -485,11 +500,13 @@ export default function PortalVoiceAssistant({
 
       <div
         aria-live="polite"
+        aria-atomic="true"
+        role="status"
         className="mx-auto mt-2 flex max-w-7xl flex-wrap items-center justify-between gap-2 text-xs"
       >
         <p className="flex items-center gap-1.5 text-muted">
           <Volume2 size={14} aria-hidden="true" className="text-brand" />
-          <span>{sttError || spokenResponse || statusMessage}</span>
+          <span>{sttError || statusMessage}</span>
         </p>
         {!isSttSupported && (
           <span className="rounded-full bg-notice-soft px-2.5 py-0.5 font-medium text-notice">
@@ -499,14 +516,13 @@ export default function PortalVoiceAssistant({
       </div>
 
       {wizardOpen && (
-        <div
-          role="dialog"
-          aria-label="Voice-guided complaint submission"
+        <section
+          aria-labelledby="voice-complaint-heading"
           className="mx-auto mt-3 max-w-7xl rounded-2xl border border-brand/25 bg-brand-soft/60 p-4"
         >
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-ink">
+              <h2 id="voice-complaint-heading" className="text-sm font-semibold text-ink">
                 Voice-Guided Complaint Submission
               </h2>
               <p className="text-xs text-muted">
@@ -525,7 +541,7 @@ export default function PortalVoiceAssistant({
           </div>
 
           {createdComplaintId ? (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/25 bg-surface p-3">
+            <div role="status" aria-live="polite" className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/25 bg-surface p-3">
               <p className="flex items-center gap-2 text-sm font-semibold text-brand">
                 <CheckCircle2 size={18} aria-hidden="true" />
                 Complaint {createdComplaintId} submitted!
@@ -544,10 +560,11 @@ export default function PortalVoiceAssistant({
           ) : (
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-ink">
+                <label htmlFor="voice-complaint-title" className="mb-1 block text-xs font-semibold text-ink">
                   1. Complaint Title
                 </label>
                 <input
+                  id="voice-complaint-title"
                   type="text"
                   value={complaintTitle}
                   onChange={(e) => setComplaintTitle(e.target.value)}
@@ -558,10 +575,11 @@ export default function PortalVoiceAssistant({
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-ink">
+                  <label htmlFor="voice-complaint-category" className="mb-1 block text-xs font-semibold text-ink">
                     2. Category
                   </label>
                   <select
+                    id="voice-complaint-category"
                     value={complaintCategory}
                     onChange={(e) =>
                       setComplaintCategory(e.target.value as ComplaintCategory)
@@ -576,10 +594,11 @@ export default function PortalVoiceAssistant({
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-ink">
+                  <label htmlFor="voice-complaint-priority" className="mb-1 block text-xs font-semibold text-ink">
                     Priority
                   </label>
                   <select
+                    id="voice-complaint-priority"
                     value={complaintPriority}
                     onChange={(e) =>
                       setComplaintPriority(e.target.value as ComplaintPriority)
@@ -596,10 +615,11 @@ export default function PortalVoiceAssistant({
               </div>
 
               <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-semibold text-ink">
+                <label htmlFor="voice-complaint-description" className="mb-1 block text-xs font-semibold text-ink">
                   3. Detailed Description (Review before confirming)
                 </label>
                 <textarea
+                  id="voice-complaint-description"
                   rows={2}
                   value={complaintDescription}
                   onChange={(e) => setComplaintDescription(e.target.value)}
@@ -647,7 +667,7 @@ export default function PortalVoiceAssistant({
               </div>
             </div>
           )}
-        </div>
+        </section>
       )}
     </section>
   );

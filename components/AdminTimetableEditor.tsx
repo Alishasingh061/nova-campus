@@ -124,8 +124,9 @@ export default function AdminTimetableEditor({ slots }: { slots: TimetableSlot[]
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-ink">Subject</label>
+              <label htmlFor="timetable-subject" className="mb-1 block text-xs font-semibold text-ink">Subject</label>
               <select
+                id="timetable-subject"
                 value={subjectId}
                 onChange={(e) => setSubjectId(e.target.value)}
                 className="min-h-9 w-full rounded-xl border border-line bg-surface px-2 text-xs text-ink"
@@ -136,8 +137,9 @@ export default function AdminTimetableEditor({ slots }: { slots: TimetableSlot[]
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-ink">Day</label>
+              <label htmlFor="timetable-day" className="mb-1 block text-xs font-semibold text-ink">Day</label>
               <select
+                id="timetable-day"
                 value={day}
                 onChange={(e) => setDay(e.target.value as DayOfWeek)}
                 className="min-h-9 w-full rounded-xl border border-line bg-surface px-2 text-xs text-ink"
@@ -148,8 +150,9 @@ export default function AdminTimetableEditor({ slots }: { slots: TimetableSlot[]
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-ink">Start Time</label>
+              <label htmlFor="timetable-start-time" className="mb-1 block text-xs font-semibold text-ink">Start Time</label>
               <input
+                id="timetable-start-time"
                 type="time"
                 value={startTime}
                 onChange={(e) => setStartTime(e.target.value)}
@@ -157,8 +160,9 @@ export default function AdminTimetableEditor({ slots }: { slots: TimetableSlot[]
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-ink">End Time</label>
+              <label htmlFor="timetable-end-time" className="mb-1 block text-xs font-semibold text-ink">End Time</label>
               <input
+                id="timetable-end-time"
                 type="time"
                 value={endTime}
                 onChange={(e) => setEndTime(e.target.value)}
@@ -166,8 +170,9 @@ export default function AdminTimetableEditor({ slots }: { slots: TimetableSlot[]
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-ink">Classroom</label>
+              <label htmlFor="timetable-classroom" className="mb-1 block text-xs font-semibold text-ink">Classroom</label>
               <input
+                id="timetable-classroom"
                 type="text"
                 required
                 value={classroom}
@@ -180,7 +185,7 @@ export default function AdminTimetableEditor({ slots }: { slots: TimetableSlot[]
 
           {error && <p role="alert" className="text-xs font-medium text-notice">{error}</p>}
           {message && (
-            <p className="flex items-center gap-1.5 text-xs font-medium text-brand">
+            <p role="status" aria-live="polite" className="flex items-center gap-1.5 text-xs font-medium text-brand">
               <CheckCircle2 size={13} aria-hidden="true" />{message}
             </p>
           )}

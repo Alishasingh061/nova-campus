@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import PortalShell from "../../components/PortalShell";
 import SettingsClient from "../../components/SettingsClient";
 import { requirePageUser } from "../../lib/auth";
 import { getNotificationsForUser } from "../../lib/portal-data";
+
+export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   const user = await requirePageUser("/settings");

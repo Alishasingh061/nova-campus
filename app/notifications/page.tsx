@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import PortalShell from "../../components/PortalShell";
 import NotificationsClient from "../../components/NotificationsClient";
 import { requirePageUser } from "../../lib/auth";
 import { getNotificationsForUser } from "../../lib/portal-data";
+
+export const metadata: Metadata = { title: "Notifications" };
 
 export default async function NotificationsPage() {
   const user = await requirePageUser("/notifications");

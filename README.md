@@ -2,6 +2,15 @@
 
 NOVA Campus is an accessibility-first, conversational college-services demo for Challenge 3. It turns a short natural-language request into deterministic sample attendance information or an editable support-request preview that only produces a demo receipt after explicit confirmation.
 
+## Natural interaction and user control
+
+NOVA is designed around the user's intent rather than a fixed sequence of forms:
+
+- Ask in everyday language by typing or, where supported, speaking in English (India) or Hindi.
+- Review and edit speech transcripts before running a voice command or sending a chat request.
+- Receive visible progress, clarification, and error feedback; assistant replies are also available as text when speech features are unavailable.
+- Review and edit any support-request draft. A separate confirmation is required, and the result is always labeled as a demo receipt.
+
 ## Features
 
 - Attendance lookup from a small, fictional local dataset.

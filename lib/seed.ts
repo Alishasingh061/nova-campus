@@ -487,6 +487,12 @@ export async function seedDatabase(
   const config = readSeedConfig(overrides);
   const now = new Date().toISOString();
   const db = database ?? (await getDb());
+  const [demoPasswordHash, adminPasswordHash, facultyPasswordHash] =
+    await Promise.all([
+      hashPassword(config.demoPassword),
+      hashPassword(config.adminPassword),
+      hashPassword(config.facultyPassword),
+    ]);
 
   return withTransaction(db, async (db) => {
     const insertRole = db.prepare(`
@@ -507,7 +513,7 @@ export async function seedDatabase(
     const upsertUser = async (params: {
       id: string;
       email: string;
-      password: string;
+      passwordHash: string;
       fullName: string;
       roleName: "student" | "faculty" | "admin";
       isDemo: number;
@@ -537,7 +543,7 @@ export async function seedDatabase(
       ).run(
         params.id,
         params.email,
-        hashPassword(params.password),
+        params.passwordHash,
         params.fullName,
         roleId,
         params.isDemo,
@@ -556,7 +562,7 @@ export async function seedDatabase(
     const demoStudentId = await upsertUser({
       id: "user-demo-student",
       email: config.demoEmail,
-      password: config.demoPassword,
+      passwordHash: demoPasswordHash,
       fullName: config.demoName,
       roleName: "student",
       isDemo: 1,
@@ -565,7 +571,7 @@ export async function seedDatabase(
     const adminUserId = await upsertUser({
       id: "user-admin",
       email: config.adminEmail,
-      password: config.adminPassword,
+      passwordHash: adminPasswordHash,
       fullName: config.adminName,
       roleName: "admin",
       isDemo: 0,
@@ -574,7 +580,7 @@ export async function seedDatabase(
     const facultyUserId = await upsertUser({
       id: "user-faculty-rohan",
       email: config.facultyEmail,
-      password: config.facultyPassword,
+      passwordHash: facultyPasswordHash,
       fullName: config.facultyName,
       roleName: "faculty",
       isDemo: 0,

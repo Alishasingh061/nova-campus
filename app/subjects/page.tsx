@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { BookOpen, Clock, MapPin, User } from "lucide-react";
 import PortalShell from "../../components/PortalShell";
@@ -7,10 +8,14 @@ import {
   getSubjectsForUser,
 } from "../../lib/portal-data";
 
+export const metadata: Metadata = { title: "Subjects" };
+
 export default async function SubjectsPage() {
   const user = await requirePageUser("/subjects");
-  const notifications = await getNotificationsForUser(user.id);
-  const subjects = await getSubjectsForUser(user);
+  const [notifications, subjects] = await Promise.all([
+    getNotificationsForUser(user.id),
+    getSubjectsForUser(user),
+  ]);
 
   return (
     <PortalShell user={user} unreadNotifications={notifications.unreadCount}>

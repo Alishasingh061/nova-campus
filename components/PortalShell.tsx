@@ -77,16 +77,32 @@ export default function PortalShell({
 
   return (
     <div className="min-h-screen bg-canvas text-ink">
+      <a
+        href="#main-content"
+        className="sr-only z-50 focus:fixed focus:left-4 focus:top-4 focus:not-sr-only focus:rounded-lg focus:bg-brand focus:px-4 focus:py-3 focus:font-semibold focus:text-white"
+      >
+        Skip to main content
+      </a>
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileNavOpen((prev) => !prev)}
-              aria-label={mobileNavOpen ? "Close navigation menu" : "Open navigation menu"}
+              aria-label={
+                mobileNavOpen
+                  ? "Close navigation menu"
+                  : "Open navigation menu"
+              }
+              aria-expanded={mobileNavOpen}
+              aria-controls="portal-navigation"
               className="inline-flex size-10 items-center justify-center rounded-xl border border-line bg-canvas text-ink lg:hidden"
             >
-              {mobileNavOpen ? <X size={18} /> : <Menu size={18} />}
+              {mobileNavOpen ? (
+                <X size={18} aria-hidden="true" />
+              ) : (
+                <Menu size={18} aria-hidden="true" />
+              )}
             </button>
             <Link href="/dashboard" className="flex items-center gap-2.5">
               <span className="flex size-9 items-center justify-center rounded-xl bg-brand text-white">
@@ -106,12 +122,20 @@ export default function PortalShell({
           <div className="flex items-center gap-2.5">
             <Link
               href="/notifications"
+              aria-label={
+                unreadNotifications > 0
+                  ? `Notifications, ${unreadNotifications} unread`
+                  : "Notifications"
+              }
               className="relative inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line bg-canvas px-3 text-xs font-medium text-ink hover:bg-brand-soft"
             >
               <Bell size={15} aria-hidden="true" className="text-brand" />
               <span className="hidden sm:inline">Alerts</span>
               {unreadNotifications > 0 && (
-                <span className="rounded-full bg-brand px-1.5 py-0.5 text-[11px] font-semibold text-white">
+                <span
+                  aria-hidden="true"
+                  className="rounded-full bg-brand px-1.5 py-0.5 text-[11px] font-semibold text-white"
+                >
                   {unreadNotifications}
                 </span>
               )}
@@ -142,6 +166,7 @@ export default function PortalShell({
 
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[240px_1fr]">
         <aside
+          id="portal-navigation"
           aria-label="Portal navigation"
           className={`${
             mobileNavOpen ? "block" : "hidden"
@@ -163,6 +188,7 @@ export default function PortalShell({
                     <Link
                       href={item.href}
                       onClick={() => setMobileNavOpen(false)}
+                      aria-current={active ? "page" : undefined}
                       className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
                         active
                           ? "bg-brand text-white"
@@ -194,7 +220,9 @@ export default function PortalShell({
           </nav>
         </aside>
 
-        <main className="min-w-0 space-y-6">{children}</main>
+        <main id="main-content" tabIndex={-1} className="min-w-0 space-y-6">
+          {children}
+        </main>
       </div>
     </div>
   );

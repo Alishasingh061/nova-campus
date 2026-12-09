@@ -42,7 +42,11 @@ export default function ComplaintsClient({ complaints, userRole }: Props) {
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative min-w-48 flex-1">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
+            <label htmlFor="complaint-search" className="sr-only">
+              Search complaints
+            </label>
             <input
+              id="complaint-search"
               type="text"
               placeholder={userRole === "admin" ? "Search by ID, title, or student…" : "Search by ID or title…"}
               value={query}
@@ -50,13 +54,13 @@ export default function ComplaintsClient({ complaints, userRole }: Props) {
               className="min-h-10 w-full rounded-xl border border-line bg-canvas pl-9 pr-3 text-sm text-ink"
             />
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <Filter size={15} className="text-muted" aria-hidden="true" />
             <select
               aria-label="Filter by status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="min-h-10 rounded-xl border border-line bg-canvas px-3 text-xs font-medium text-ink"
+              className="min-h-10 min-w-0 flex-1 rounded-xl border border-line bg-canvas px-3 text-xs font-medium text-ink sm:flex-none"
             >
               <option value="ALL">All Statuses</option>
               {COMPLAINT_STATUSES.map((s) => (
@@ -67,7 +71,7 @@ export default function ComplaintsClient({ complaints, userRole }: Props) {
               aria-label="Filter by category"
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="min-h-10 rounded-xl border border-line bg-canvas px-3 text-xs font-medium text-ink"
+              className="min-h-10 min-w-0 flex-1 rounded-xl border border-line bg-canvas px-3 text-xs font-medium text-ink sm:flex-none"
             >
               <option value="ALL">All Categories</option>
               {COMPLAINT_CATEGORIES.map((c) => (
@@ -78,7 +82,7 @@ export default function ComplaintsClient({ complaints, userRole }: Props) {
               aria-label="Filter by priority"
               value={priorityFilter}
               onChange={(e) => setPriorityFilter(e.target.value)}
-              className="min-h-10 rounded-xl border border-line bg-canvas px-3 text-xs font-medium text-ink"
+              className="min-h-10 min-w-0 flex-1 rounded-xl border border-line bg-canvas px-3 text-xs font-medium text-ink sm:flex-none"
             >
               <option value="ALL">All Priorities</option>
               {COMPLAINT_PRIORITIES.map((p) => (
@@ -88,7 +92,7 @@ export default function ComplaintsClient({ complaints, userRole }: Props) {
           </div>
         </div>
 
-        <p className="mt-2 text-xs text-muted">
+        <p role="status" aria-live="polite" aria-atomic="true" className="mt-2 text-xs text-muted">
           Showing {filtered.length} of {complaints.length} complaint{complaints.length === 1 ? "" : "s"}
         </p>
       </section>

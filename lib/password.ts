@@ -1,7 +1,7 @@
 import {
   createHmac,
   randomBytes,
-  scryptSync,
+  scrypt,
   timingSafeEqual,
 } from "node:crypto";
 
@@ -10,17 +10,34 @@ const SCRYPT_R = 8;
 const SCRYPT_P = 1;
 const KEY_LEN = 64;
 
-export function hashPassword(password: string): string {
-  const salt = randomBytes(16).toString("hex");
-  const derived = scryptSync(password, salt, KEY_LEN, {
-    N: SCRYPT_N,
-    r: SCRYPT_R,
-    p: SCRYPT_P,
+function derivePasswordKey(password: string, salt: string): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    scrypt(
+      password,
+      salt,
+      KEY_LEN,
+      { N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P },
+      (error, derivedKey) => {
+        if (error) {
+          reject(error);
+          return;
+        }
+        resolve(derivedKey);
+      },
+    );
   });
+}
+
+export async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16).toString("hex");
+  const derived = await derivePasswordKey(password, salt);
   return `scrypt$${salt}$${derived.toString("hex")}`;
 }
 
-export function verifyPassword(password: string, storedHash: string): boolean {
+export async function verifyPassword(
+  password: string,
+  storedHash: string,
+): Promise<boolean> {
   const parts = storedHash.split("$");
   if (parts.length !== 3 || parts[0] !== "scrypt") {
     return false;
@@ -28,16 +45,17 @@ export function verifyPassword(password: string, storedHash: string): boolean {
 
   const salt = parts[1];
   const expectedHex = parts[2];
-  if (!salt || !expectedHex) {
+  if (
+    !salt ||
+    !/^[a-f0-9]{32}$/i.test(salt) ||
+    !expectedHex ||
+    !/^[a-f0-9]{128}$/i.test(expectedHex)
+  ) {
     return false;
   }
 
   const expected = Buffer.from(expectedHex, "hex");
-  const actual = scryptSync(password, salt, expected.length, {
-    N: SCRYPT_N,
-    r: SCRYPT_R,
-    p: SCRYPT_P,
-  });
+  const actual = await derivePasswordKey(password, salt);
 
   if (actual.length !== expected.length) {
     return false;

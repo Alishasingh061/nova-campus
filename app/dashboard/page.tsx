@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -18,31 +19,41 @@ import {
   getNotificationsForUser,
   getPortalStats,
   getScheduleHighlights,
+  getSubjectCount,
   getStudentAttendanceSummary,
-  getSubjectsForUser,
   getTimetableSlots,
 } from "../../lib/portal-data";
 
+export const metadata: Metadata = { title: "Dashboard" };
+
 export default async function DashboardPage() {
   const user = await requirePageUser("/dashboard");
-  const notifications = await getNotificationsForUser(user.id);
-  const subjects = await getSubjectsForUser(user);
-  const slots = await getTimetableSlots(user.profile?.section);
-  const schedule = getScheduleHighlights(slots);
-  const attendance =
-    user.role === "student"
-      ? await getStudentAttendanceSummary(user.id)
-      : await getStudentAttendanceSummary("user-demo-student");
-  const complaints =
+  const attendanceStudentId =
+    user.role === "student" ? user.id : "user-demo-student";
+  const [
+    notifications,
+    slots,
+    attendance,
+    complaints,
+    portalStats,
+    subjectCount,
+  ] = await Promise.all([
+    getNotificationsForUser(user.id),
+    getTimetableSlots(user.profile?.section),
+    getStudentAttendanceSummary(attendanceStudentId),
     user.role === "admin"
-      ? (await getComplaintsForAdmin()).slice(0, 4)
-      : (await getComplaintsForStudent(user.id)).slice(0, 4);
-  const portalStats =
+      ? getComplaintsForAdmin().then((items) => items.slice(0, 4))
+      : getComplaintsForStudent(user.id).then((items) => items.slice(0, 4)),
     user.role === "admin" || user.role === "faculty"
-      ? await getPortalStats()
-      : null;
+      ? getPortalStats()
+      : Promise.resolve(null),
+    user.role === "student" ? getSubjectCount() : Promise.resolve(null),
+  ]);
+  const schedule = getScheduleHighlights(slots);
 
   const lowSubjects = attendance.subjects.filter((s) => s.isLowAttendance);
+  const enrolledSubjectCount =
+    portalStats?.totalSubjects ?? subjectCount ?? 0;
 
   return (
     <PortalShell user={user} unreadNotifications={notifications.unreadCount}>
@@ -89,7 +100,7 @@ export default async function DashboardPage() {
               <BookOpen size={17} className="text-brand" aria-hidden="true" />
             </div>
             <p className="mt-2 text-2xl font-semibold text-ink">
-              {subjects.length}
+              {enrolledSubjectCount}
             </p>
             <p className="mt-1 text-xs text-muted">Semester core courses</p>
           </Link>
@@ -252,7 +263,15 @@ export default async function DashboardPage() {
                     %)
                   </span>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-canvas">
+                <div
+                  role="progressbar"
+                  aria-label={`${subject.subjectName} attendance`}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={subject.percentage}
+                  aria-valuetext={`${subject.percentage}% attendance`}
+                  className="h-2 w-full overflow-hidden rounded-full bg-canvas"
+                >
                   <div
                     className={`h-full rounded-full ${
                       subject.isLowAttendance ? "bg-notice" : "bg-brand"

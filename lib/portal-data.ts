@@ -141,7 +141,7 @@ export async function getStudentAttendanceSummary(
 ): Promise<StudentAttendanceSummary> {
   const db = await ensureSeeded();
 
-  const subjectRows = (await db
+  const subjectRowsPromise = db
     .prepare(
       `
       SELECT
@@ -164,7 +164,54 @@ export async function getStudentAttendanceSummary(
       ORDER BY s.code ASC
     `,
     )
-    .all(studentUserId, studentUserId)) as Array<{
+    .all(studentUserId, studentUserId);
+  const monthlyRowsPromise = db
+    .prepare(
+      `
+      SELECT
+        substr(ats.session_date, 1, 7) AS month,
+        SUM(CASE WHEN ar.status = 'present' THEN 1 ELSE 0 END) AS present_count,
+        SUM(CASE WHEN ar.status = 'absent' THEN 1 ELSE 0 END) AS absent_count,
+        COUNT(ar.id) AS total_count
+      FROM attendance_records ar
+      JOIN attendance_sessions ats ON ats.id = ar.session_id
+      WHERE ar.student_user_id = ?
+      GROUP BY substr(ats.session_date, 1, 7)
+      ORDER BY month ASC
+    `,
+    )
+    .all(studentUserId);
+  const historyRowsPromise = db
+    .prepare(
+      `
+      SELECT
+        ar.id,
+        ats.id AS session_id,
+        s.id AS subject_id,
+        s.code AS subject_code,
+        s.name AS subject_name,
+        ats.session_date,
+        ats.start_time,
+        ats.topic,
+        ar.status,
+        ar.remarks
+      FROM attendance_records ar
+      JOIN attendance_sessions ats ON ats.id = ar.session_id
+      JOIN subjects s ON s.id = ats.subject_id
+      WHERE ar.student_user_id = ?
+      ORDER BY ats.session_date DESC, ats.start_time DESC
+      LIMIT 150
+    `,
+    )
+    .all(studentUserId);
+  const [subjectRowsResult, monthlyRowsResult, historyRowsResult] =
+    await Promise.all([
+      subjectRowsPromise,
+      monthlyRowsPromise,
+      historyRowsPromise,
+    ]);
+
+  const subjectRows = subjectRowsResult as Array<{
     subject_id: string;
     subject_code: string;
     subject_name: string;
@@ -204,22 +251,7 @@ export async function getStudentAttendanceSummary(
   const overallPercentage =
     overallTotal > 0 ? Math.round((overallPresent / overallTotal) * 100) : 0;
 
-  const monthlyRows = (await db
-    .prepare(
-      `
-      SELECT
-        substr(ats.session_date, 1, 7) AS month,
-        SUM(CASE WHEN ar.status = 'present' THEN 1 ELSE 0 END) AS present_count,
-        SUM(CASE WHEN ar.status = 'absent' THEN 1 ELSE 0 END) AS absent_count,
-        COUNT(ar.id) AS total_count
-      FROM attendance_records ar
-      JOIN attendance_sessions ats ON ats.id = ar.session_id
-      WHERE ar.student_user_id = ?
-      GROUP BY substr(ats.session_date, 1, 7)
-      ORDER BY month ASC
-    `,
-    )
-    .all(studentUserId)) as Array<{
+  const monthlyRows = monthlyRowsResult as Array<{
     month: string;
     present_count: number;
     absent_count: number;
@@ -240,29 +272,7 @@ export async function getStudentAttendanceSummary(
     };
   });
 
-  const historyRows = (await db
-    .prepare(
-      `
-      SELECT
-        ar.id,
-        ats.id AS session_id,
-        s.id AS subject_id,
-        s.code AS subject_code,
-        s.name AS subject_name,
-        ats.session_date,
-        ats.start_time,
-        ats.topic,
-        ar.status,
-        ar.remarks
-      FROM attendance_records ar
-      JOIN attendance_sessions ats ON ats.id = ar.session_id
-      JOIN subjects s ON s.id = ats.subject_id
-      WHERE ar.student_user_id = ?
-      ORDER BY ats.session_date DESC, ats.start_time DESC
-      LIMIT 150
-    `,
-    )
-    .all(studentUserId)) as Array<{
+  const historyRows = historyRowsResult as Array<{
     id: string;
     session_id: string;
     subject_id: string;
@@ -316,27 +326,35 @@ export async function getStudentAttendanceSummary(
 export async function getSubjectsForUser(user: SessionUser) {
   const db = await ensureSeeded();
 
-  const rows = (await db
-    .prepare(
-      `
-      SELECT
-        s.id,
-        s.code,
-        s.name,
-        s.credits,
-        s.department,
-        s.classroom,
-        s.description,
-        f.id AS faculty_id,
-        f.name AS faculty_name,
-        f.email AS faculty_email,
-        f.designation AS faculty_designation
-      FROM subjects s
-      JOIN faculty f ON f.id = s.faculty_id
-      ORDER BY s.code ASC
-    `,
-    )
-    .all()) as Array<{
+  const [rows, attendanceSummary, timetableSlots] = await Promise.all([
+    db
+      .prepare(
+        `
+        SELECT
+          s.id,
+          s.code,
+          s.name,
+          s.credits,
+          s.department,
+          s.classroom,
+          s.description,
+          f.id AS faculty_id,
+          f.name AS faculty_name,
+          f.email AS faculty_email,
+          f.designation AS faculty_designation
+        FROM subjects s
+        JOIN faculty f ON f.id = s.faculty_id
+        ORDER BY s.code ASC
+      `,
+      )
+      .all(),
+    user.role === "student"
+      ? getStudentAttendanceSummary(user.id)
+      : Promise.resolve(null),
+    getTimetableSlots(),
+  ]);
+
+  const subjectRows = rows as Array<{
     id: string;
     code: string;
     name: string;
@@ -350,15 +368,11 @@ export async function getSubjectsForUser(user: SessionUser) {
     faculty_designation: string;
   }>;
 
-  const attendanceSummary =
-    user.role === "student" ? await getStudentAttendanceSummary(user.id) : null;
   const statsBySubject = new Map(
     attendanceSummary?.subjects.map((item) => [item.subjectId, item]) ?? [],
   );
 
-  const timetableSlots = await getTimetableSlots();
-
-  return rows.map((row) => ({
+  return subjectRows.map((row) => ({
     id: row.id,
     code: row.code,
     name: row.name,
@@ -375,6 +389,14 @@ export async function getSubjectsForUser(user: SessionUser) {
     schedule: timetableSlots.filter((slot) => slot.subjectId === row.id),
     attendance: statsBySubject.get(row.id) ?? null,
   }));
+}
+
+export async function getSubjectCount(): Promise<number> {
+  const db = await ensureSeeded();
+  const row = (await db.prepare("SELECT COUNT(*) AS count FROM subjects").get()) as {
+    count: number;
+  };
+  return Number(row.count);
 }
 
 export async function getTimetableSlots(
@@ -777,30 +799,23 @@ export async function getNotificationsForUser(userId: string): Promise<{
 
 export async function getPortalStats() {
   const db = await ensureSeeded();
-  const counts = (await db
-    .prepare(
-      `
-      SELECT
-        (SELECT COUNT(*) FROM users u JOIN roles r ON r.id = u.role_id WHERE r.name = 'student') AS total_students,
-        (SELECT COUNT(*) FROM users WHERE is_active = 1) AS active_users,
-        (SELECT COUNT(*) FROM subjects) AS total_subjects,
-        (SELECT COUNT(*) FROM complaints) AS total_complaints,
-        (SELECT COUNT(*) FROM complaints WHERE status IN ('Submitted', 'Under Review', 'In Progress')) AS open_complaints,
-        (SELECT COUNT(*) FROM complaints WHERE status = 'Resolved') AS resolved_complaints
-    `,
-    )
-    .get()) as {
-    total_students: number;
-    active_users: number;
-    total_subjects: number;
-    total_complaints: number;
-    open_complaints: number;
-    resolved_complaints: number;
-  };
-
-  const students = (await db
-    .prepare(
-      `
+  const [countsResult, studentsResult] = await Promise.all([
+    db
+      .prepare(
+        `
+        SELECT
+          (SELECT COUNT(*) FROM users u JOIN roles r ON r.id = u.role_id WHERE r.name = 'student') AS total_students,
+          (SELECT COUNT(*) FROM users WHERE is_active = 1) AS active_users,
+          (SELECT COUNT(*) FROM subjects) AS total_subjects,
+          (SELECT COUNT(*) FROM complaints) AS total_complaints,
+          (SELECT COUNT(*) FROM complaints WHERE status IN ('Submitted', 'Under Review', 'In Progress')) AS open_complaints,
+          (SELECT COUNT(*) FROM complaints WHERE status = 'Resolved') AS resolved_complaints
+      `,
+      )
+      .get(),
+    db
+      .prepare(
+        `
       SELECT
         u.id,
         u.full_name,
@@ -818,8 +833,20 @@ export async function getPortalStats() {
       WHERE r.name = 'student'
       ORDER BY u.is_demo DESC, u.created_at ASC
     `,
-    )
-    .all()) as Array<{
+      )
+      .all(),
+  ]);
+
+  const counts = countsResult as {
+    total_students: number;
+    active_users: number;
+    total_subjects: number;
+    total_complaints: number;
+    open_complaints: number;
+    resolved_complaints: number;
+  };
+
+  const students = studentsResult as Array<{
     id: string;
     full_name: string;
     email: string;

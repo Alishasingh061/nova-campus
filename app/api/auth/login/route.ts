@@ -33,7 +33,11 @@ export async function POST(request: Request): Promise<NextResponse> {
     | { id: string; password_hash: string; is_active: number }
     | undefined;
 
-  if (!row || row.is_active !== 1 || !verifyPassword(password, row.password_hash)) {
+  if (
+    !row ||
+    row.is_active !== 1 ||
+    !(await verifyPassword(password, row.password_hash))
+  ) {
     return jsonError(
       401,
       "INVALID_CREDENTIALS",

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -19,12 +20,16 @@ import {
 import AdminTimetableEditor from "../../components/AdminTimetableEditor";
 import AdminAttendanceForm from "../../components/AdminAttendanceForm";
 
+export const metadata: Metadata = { title: "Admin Dashboard" };
+
 export default async function AdminPage() {
   const user = await requirePageUser("/admin", ["admin", "faculty"]);
-  const notifications = await getNotificationsForUser(user.id);
-  const stats = await getPortalStats();
-  const complaints = user.role === "admin" ? await getComplaintsForAdmin() : [];
-  const timetableSlots = await getTimetableSlots();
+  const [notifications, stats, complaints, timetableSlots] = await Promise.all([
+    getNotificationsForUser(user.id),
+    getPortalStats(),
+    user.role === "admin" ? getComplaintsForAdmin() : Promise.resolve([]),
+    getTimetableSlots(),
+  ]);
 
   const openComplaints = complaints.filter((c) =>
     ["Submitted", "Under Review", "In Progress"].includes(c.status),

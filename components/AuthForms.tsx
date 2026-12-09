@@ -17,6 +17,12 @@ function AuthShell({
   return (
     <div className="min-h-screen bg-canvas px-4 py-10 text-ink sm:px-6">
       <div className="mx-auto max-w-md space-y-6">
+        <a
+          href="#auth-main"
+          className="sr-only z-50 focus:fixed focus:left-4 focus:top-4 focus:not-sr-only focus:rounded-lg focus:bg-brand focus:px-4 focus:py-3 focus:font-semibold focus:text-white"
+        >
+          Skip to sign in form
+        </a>
         <div className="flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5">
             <span className="flex size-10 items-center justify-center rounded-xl bg-brand text-white">
@@ -39,7 +45,7 @@ function AuthShell({
           </Link>
         </div>
 
-        <main className="rounded-3xl border border-line bg-surface p-6 shadow-sm sm:p-8">
+        <main id="auth-main" tabIndex={-1} className="rounded-3xl border border-line bg-surface p-6 shadow-sm sm:p-8">
           <h1 className="text-xl font-semibold text-ink">{title}</h1>
           <p className="mt-1.5 text-sm text-muted">{subtitle}</p>
           <div className="mt-6">{children}</div>
@@ -432,7 +438,7 @@ export function ForgotPasswordForm() {
         )}
 
         {message && (
-          <div className="space-y-2 rounded-xl border border-brand/20 bg-brand-soft p-3 text-xs text-ink">
+          <div role="status" aria-live="polite" className="space-y-2 rounded-xl border border-brand/20 bg-brand-soft p-3 text-xs text-ink">
             <p className="font-medium">{message}</p>
             {resetPreviewUrl && (
               <p>
@@ -550,7 +556,7 @@ export function ResetPasswordForm({ initialToken }: { initialToken: string }) {
         )}
 
         {message && (
-          <p className="flex items-center gap-2 rounded-xl bg-brand-soft px-3 py-2 text-xs font-medium text-brand">
+          <p role="status" aria-live="polite" className="flex items-center gap-2 rounded-xl bg-brand-soft px-3 py-2 text-xs font-medium text-brand">
             <ShieldCheck size={16} aria-hidden="true" />
             {message}
           </p>

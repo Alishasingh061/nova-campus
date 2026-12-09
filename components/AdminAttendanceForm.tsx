@@ -92,8 +92,9 @@ export default function AdminAttendanceForm({ students }: Props) {
     <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div>
-          <label className="mb-1 block text-xs font-semibold text-ink">Subject</label>
+          <label htmlFor="attendance-subject" className="mb-1 block text-xs font-semibold text-ink">Subject</label>
           <select
+            id="attendance-subject"
             value={subjectId}
             onChange={(e) => setSubjectId(e.target.value)}
             className="min-h-9 w-full rounded-xl border border-line bg-canvas px-2 text-xs text-ink"
@@ -104,8 +105,9 @@ export default function AdminAttendanceForm({ students }: Props) {
           </select>
         </div>
         <div>
-          <label className="mb-1 block text-xs font-semibold text-ink">Date</label>
+          <label htmlFor="attendance-date" className="mb-1 block text-xs font-semibold text-ink">Date</label>
           <input
+            id="attendance-date"
             type="date"
             value={sessionDate}
             onChange={(e) => setSessionDate(e.target.value)}
@@ -113,8 +115,9 @@ export default function AdminAttendanceForm({ students }: Props) {
           />
         </div>
         <div>
-          <label className="mb-1 block text-xs font-semibold text-ink">Start Time</label>
+          <label htmlFor="attendance-start-time" className="mb-1 block text-xs font-semibold text-ink">Start Time</label>
           <input
+            id="attendance-start-time"
             type="time"
             value={startTime}
             onChange={(e) => setStartTime(e.target.value)}
@@ -122,8 +125,9 @@ export default function AdminAttendanceForm({ students }: Props) {
           />
         </div>
         <div>
-          <label className="mb-1 block text-xs font-semibold text-ink">Lecture Topic</label>
+          <label htmlFor="attendance-topic" className="mb-1 block text-xs font-semibold text-ink">Lecture Topic</label>
           <input
+            id="attendance-topic"
             type="text"
             required
             value={topic}
@@ -192,7 +196,7 @@ export default function AdminAttendanceForm({ students }: Props) {
 
       {error && <p role="alert" className="text-xs font-medium text-notice">{error}</p>}
       {message && (
-        <p className="flex items-center gap-1.5 text-xs font-medium text-brand">
+        <p role="status" aria-live="polite" className="flex items-center gap-1.5 text-xs font-medium text-brand">
           <CheckCircle2 size={14} aria-hidden="true" />{message}
         </p>
       )}

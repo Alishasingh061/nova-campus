@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import PortalShell from "../../components/PortalShell";
 import ScheduleClient from "../../components/ScheduleClient";
 import { requirePageUser } from "../../lib/auth";
@@ -7,10 +8,14 @@ import {
   getTimetableSlots,
 } from "../../lib/portal-data";
 
+export const metadata: Metadata = { title: "Class Schedule" };
+
 export default async function SchedulePage() {
   const user = await requirePageUser("/schedule");
-  const notifications = await getNotificationsForUser(user.id);
-  const slots = await getTimetableSlots(user.profile?.section);
+  const [notifications, slots] = await Promise.all([
+    getNotificationsForUser(user.id),
+    getTimetableSlots(user.profile?.section),
+  ]);
   const highlights = getScheduleHighlights(slots);
 
   return (

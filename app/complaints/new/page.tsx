@@ -1,8 +1,11 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import PortalShell from "../../../components/PortalShell";
 import NewComplaintForm from "../../../components/NewComplaintForm";
 import { requirePageUser } from "../../../lib/auth";
 import { getNotificationsForUser } from "../../../lib/portal-data";
+
+export const metadata: Metadata = { title: "New Complaint" };
 
 export default async function NewComplaintPage() {
   const user = await requirePageUser("/complaints/new");
