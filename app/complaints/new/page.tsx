@@ -9,7 +9,7 @@ export default async function NewComplaintPage() {
   if (user.role !== "student") {
     redirect("/complaints");
   }
-  const notifications = getNotificationsForUser(user.id);
+  const notifications = await getNotificationsForUser(user.id);
 
   return (
     <PortalShell user={user} unreadNotifications={notifications.unreadCount}>

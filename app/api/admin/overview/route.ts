@@ -13,11 +13,11 @@ export async function GET(): Promise<NextResponse> {
   const auth = await requireApiUser(["admin", "faculty"]);
   if (!auth.ok) return auth.response;
 
-  const stats = getPortalStats();
-  const subjects = getSubjectsForUser(auth.user);
-  const timetable = getTimetableSlots();
+  const stats = await getPortalStats();
+  const subjects = await getSubjectsForUser(auth.user);
+  const timetable = await getTimetableSlots();
   const complaints =
-    auth.user.role === "admin" ? getComplaintsForAdmin() : [];
+    auth.user.role === "admin" ? await getComplaintsForAdmin() : [];
 
   return NextResponse.json({
     stats,

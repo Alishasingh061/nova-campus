@@ -14,11 +14,11 @@ export async function POST(request: Request): Promise<NextResponse> {
     return parsed.response;
   }
 
-  const db = ensureSeeded();
+  const db = await ensureSeeded();
   const tokenHash = hashOpaqueToken(parsed.data.token, getSessionSecret());
   const nowIso = new Date().toISOString();
 
-  const tokenRow = db
+  const tokenRow = (await db
     .prepare(
       `
       SELECT id, user_id
@@ -29,7 +29,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       LIMIT 1
     `,
     )
-    .get(tokenHash, nowIso) as { id: string; user_id: string } | undefined;
+    .get(tokenHash, nowIso)) as { id: string; user_id: string } | undefined;
 
   if (!tokenRow) {
     return jsonError(
@@ -39,8 +39,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
-  withTransaction(db, () => {
-    db.prepare(
+  await withTransaction(db, async (transaction) => {
+    await transaction.prepare(
       `
       UPDATE users
       SET password_hash = ?, updated_at = ?
@@ -48,7 +48,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     `,
     ).run(hashPassword(parsed.data.password), nowIso, tokenRow.user_id);
 
-    db.prepare(
+    await transaction.prepare(
       `
       UPDATE password_reset_tokens
       SET used_at = ?
@@ -56,7 +56,9 @@ export async function POST(request: Request): Promise<NextResponse> {
     `,
     ).run(nowIso, tokenRow.id);
 
-    db.prepare("DELETE FROM sessions WHERE user_id = ?").run(tokenRow.user_id);
+    await transaction
+      .prepare("DELETE FROM sessions WHERE user_id = ?")
+      .run(tokenRow.user_id);
   });
 
   return NextResponse.json({

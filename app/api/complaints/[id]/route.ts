@@ -17,7 +17,7 @@ export async function GET(
   if (!auth.ok) return auth.response;
 
   const { id } = await context.params;
-  const detail = getComplaintDetail(id, auth.user);
+  const detail = await getComplaintDetail(id, auth.user);
   if (!detail) {
     return jsonError(
       404,
@@ -40,8 +40,8 @@ export async function PATCH(
   const parsed = await parseValidatedJson(request, updateComplaintAdminSchema);
   if (!parsed.ok) return parsed.response;
 
-  const db = ensureSeeded();
-  const existing = db
+  const db = await ensureSeeded();
+  const existing = (await db
     .prepare(
       `
       SELECT id, student_user_id, title, status, assigned_department, assigned_admin_id, resolution_notes
@@ -50,7 +50,7 @@ export async function PATCH(
       LIMIT 1
     `,
     )
-    .get(id) as
+    .get(id)) as
     | {
         id: string;
         student_user_id: string;
@@ -84,8 +84,8 @@ export async function PATCH(
       ? parsed.data.assignedAdminId
       : existing.assigned_admin_id ?? auth.user.id;
 
-  withTransaction(db, () => {
-    db.prepare(
+  await withTransaction(db, async (transaction) => {
+    await transaction.prepare(
       `
       UPDATE complaints
       SET status = ?,
@@ -104,7 +104,7 @@ export async function PATCH(
       id,
     );
 
-    db.prepare(
+    await transaction.prepare(
       `
       INSERT INTO complaint_updates (
         id, complaint_id, actor_user_id, actor_role, status, comment, is_resolution, created_at
@@ -121,7 +121,7 @@ export async function PATCH(
       now,
     );
 
-    db.prepare(
+    await transaction.prepare(
       `
       INSERT INTO notifications (
         id, user_id, type, title, message, link, is_read, created_at
@@ -137,6 +137,6 @@ export async function PATCH(
     );
   });
 
-  const detail = getComplaintDetail(id, auth.user);
+  const detail = await getComplaintDetail(id, auth.user);
   return NextResponse.json({ success: true, ...detail });
 }

@@ -11,11 +11,11 @@ import {
 
 export default async function ComplaintTrackingPage() {
   const user = await requirePageUser("/complaints/tracking");
-  const notifications = getNotificationsForUser(user.id);
+  const notifications = await getNotificationsForUser(user.id);
   const complaints =
     user.role === "admin"
-      ? getComplaintsForAdmin()
-      : getComplaintsForStudent(user.id);
+      ? await getComplaintsForAdmin()
+      : await getComplaintsForStudent(user.id);
 
   const pending = complaints.filter((c) =>
     ["Submitted", "Under Review", "In Progress"].includes(c.status),

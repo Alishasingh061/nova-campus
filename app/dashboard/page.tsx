@@ -25,20 +25,22 @@ import {
 
 export default async function DashboardPage() {
   const user = await requirePageUser("/dashboard");
-  const notifications = getNotificationsForUser(user.id);
-  const subjects = getSubjectsForUser(user);
-  const slots = getTimetableSlots(user.profile?.section);
+  const notifications = await getNotificationsForUser(user.id);
+  const subjects = await getSubjectsForUser(user);
+  const slots = await getTimetableSlots(user.profile?.section);
   const schedule = getScheduleHighlights(slots);
   const attendance =
     user.role === "student"
-      ? getStudentAttendanceSummary(user.id)
-      : getStudentAttendanceSummary("user-demo-student");
+      ? await getStudentAttendanceSummary(user.id)
+      : await getStudentAttendanceSummary("user-demo-student");
   const complaints =
     user.role === "admin"
-      ? getComplaintsForAdmin().slice(0, 4)
-      : getComplaintsForStudent(user.id).slice(0, 4);
+      ? (await getComplaintsForAdmin()).slice(0, 4)
+      : (await getComplaintsForStudent(user.id)).slice(0, 4);
   const portalStats =
-    user.role === "admin" || user.role === "faculty" ? getPortalStats() : null;
+    user.role === "admin" || user.role === "faculty"
+      ? await getPortalStats()
+      : null;
 
   const lowSubjects = attendance.subjects.filter((s) => s.isLowAttendance);
 

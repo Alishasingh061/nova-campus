@@ -21,17 +21,17 @@ export async function PATCH(request: Request): Promise<NextResponse> {
   const parsed = await parseValidatedJson(request, profileUpdateSchema);
   if (!parsed.ok) return parsed.response;
 
-  const db = ensureSeeded();
+  const db = await ensureSeeded();
   const now = new Date().toISOString();
 
   try {
-    withTransaction(db, () => {
-      db.prepare(
+    await withTransaction(db, async (transaction) => {
+      await transaction.prepare(
         "UPDATE users SET full_name = ?, updated_at = ? WHERE id = ?",
       ).run(parsed.data.fullName, now, auth.user.id);
 
       if (auth.user.profile) {
-        db.prepare(
+        await transaction.prepare(
           `
           UPDATE student_profiles
           SET phone = ?, guardian_name = ?, updated_at = ?

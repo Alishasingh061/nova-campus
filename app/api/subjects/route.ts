@@ -8,6 +8,6 @@ export async function GET(): Promise<NextResponse> {
   const auth = await requireApiUser();
   if (!auth.ok) return auth.response;
 
-  const subjects = getSubjectsForUser(auth.user);
+  const subjects = await getSubjectsForUser(auth.user);
   return NextResponse.json({ subjects });
 }

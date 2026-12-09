@@ -1,7 +1,11 @@
-import { readFileSync, existsSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
 import { createRequire } from "node:module";
 import ts from "typescript";
+import { put } from "@vercel/blob";
 
 const require = createRequire(import.meta.url);
 
@@ -65,16 +69,30 @@ function loadTsModule(tsPath) {
   return mod.exports;
 }
 
+const commands = [
+  "roles",
+  "users",
+  "sessions",
+  "password_reset_tokens",
+  "student_profiles",
+  "faculty",
+  "subjects",
+  "enrollments",
+  "timetable",
+  "attendance_sessions",
+  "attendance_records",
+  "complaints",
+  "complaint_updates",
+  "notifications",
+];
 const command = process.argv[2] ?? "seed";
-const { getDb } = loadTsModule("lib/db.ts");
+const { createPostgresDatabase, getDb, resolveDatabasePath } =
+  loadTsModule("lib/db.ts");
 const { seedDatabase } = loadTsModule("lib/seed.ts");
+const { runMigrations } = loadTsModule("lib/migrations.ts");
 
-const db = getDb();
-if (command === "migrate") {
-  console.log("Database migrations verified.");
-} else if (command === "seed") {
-  const result = seedDatabase(db);
-  const counts = db
+async function printSeedSummary(db, result) {
+  const counts = await db
     .prepare(
       `
       SELECT
@@ -88,7 +106,201 @@ if (command === "migrate") {
     )
     .get();
   console.log("Database seeded idempotently:", { ...result, ...counts });
-} else {
-  console.error(`Unknown db command: ${command}`);
-  process.exit(1);
 }
+
+async function migratePostgres() {
+  const connectionString = process.env.DATABASE_URL?.trim();
+  if (!connectionString) {
+    throw new Error(
+      "DATABASE_URL is required for PostgreSQL migrations. Use the direct URL from Prisma Postgres.",
+    );
+  }
+
+  const db = createPostgresDatabase(connectionString);
+  try {
+    const applied = await runMigrations(db);
+    console.log("PostgreSQL migrations verified.", { applied });
+  } finally {
+    await db.close();
+  }
+}
+
+async function seedPostgres() {
+  const connectionString = process.env.DATABASE_URL?.trim();
+  if (!connectionString) {
+    throw new Error(
+      "DATABASE_URL is required for PostgreSQL seeding. Use the direct URL from Prisma Postgres.",
+    );
+  }
+
+  const db = createPostgresDatabase(connectionString);
+  try {
+    await runMigrations(db);
+    const result = await seedDatabase(db);
+    await printSeedSummary(db, result);
+  } finally {
+    await db.close();
+  }
+}
+
+async function importSqliteToPostgres() {
+  const connectionString = process.env.DATABASE_URL?.trim();
+  if (!connectionString) {
+    throw new Error(
+      "DATABASE_URL is required for importing into PostgreSQL. Use the direct URL from Prisma Postgres.",
+    );
+  }
+
+  const sqlitePath = resolveDatabasePath();
+  if (!existsSync(sqlitePath)) {
+    throw new Error(`Local SQLite database was not found at ${sqlitePath}.`);
+  }
+
+  const source = new DatabaseSync(sqlitePath, { readOnly: true });
+  const target = createPostgresDatabase(connectionString);
+  try {
+    await runMigrations(target);
+    const rowsByTable = new Map();
+    for (const table of commands) {
+      const rows = source
+        .prepare(`SELECT * FROM "${table}" ORDER BY rowid`)
+        .all();
+      rowsByTable.set(table, rows);
+    }
+
+    const sourceFingerprint = createHash("sha256")
+      .update(JSON.stringify([...rowsByTable]))
+      .digest("hex");
+    await target.exec(`
+      CREATE TABLE IF NOT EXISTS nova_sqlite_imports (
+        source_fingerprint TEXT PRIMARY KEY,
+        imported_at TEXT NOT NULL,
+        row_counts JSONB NOT NULL
+      );
+    `);
+    const existingImport = await target
+      .prepare("SELECT source_fingerprint FROM nova_sqlite_imports LIMIT 1")
+      .get();
+    if (existingImport) {
+      if (existingImport.source_fingerprint === sourceFingerprint) {
+        console.log("This SQLite database has already been imported.");
+        return;
+      }
+      throw new Error(
+        "A different SQLite database has already been imported. No data was changed.",
+      );
+    }
+
+    for (const table of commands) {
+      const existing = (await target
+        .prepare(`SELECT COUNT(*) AS count FROM "${table}"`)
+        .get());
+      if (Number(existing.count) !== 0) {
+        throw new Error(
+          `PostgreSQL table "${table}" is not empty. Import was stopped without changing application data.`,
+        );
+      }
+    }
+
+    const complaintRows = rowsByTable.get("complaints");
+    for (const complaint of complaintRows) {
+      if (!complaint.attachment_path) continue;
+      const localFileName = path.basename(complaint.attachment_path);
+      if (localFileName !== complaint.attachment_path) {
+        throw new Error(
+          `Complaint ${complaint.id} has an unsafe local attachment path.`,
+        );
+      }
+      const localFilePath = path.resolve(
+        process.cwd(),
+        "data",
+        "uploads",
+        localFileName,
+      );
+      const bytes = await readFile(localFilePath);
+      const blob = await put(
+        `complaints/${complaint.id}/${localFileName}`,
+        bytes,
+        {
+          access: "private",
+          addRandomSuffix: false,
+          allowOverwrite: true,
+          contentType: complaint.attachment_mime ?? "application/octet-stream",
+        },
+      );
+      complaint.attachment_path = blob.pathname;
+    }
+
+    const rowCounts = Object.fromEntries(
+      [...rowsByTable].map(([table, rows]) => [table, rows.length]),
+    );
+    await target.transaction(async (transaction) => {
+      for (const table of commands) {
+        const rows = rowsByTable.get(table);
+        for (const row of rows) {
+          const columns = Object.keys(row);
+          const placeholders = columns.map((_, index) => `$${index + 1}`);
+          const quotedColumns = columns.map((column) => `"${column}"`);
+          await transaction
+            .prepare(
+              `INSERT INTO "${table}" (${quotedColumns.join(", ")}) VALUES (${placeholders.join(", ")})`,
+            )
+            .run(...Object.values(row));
+        }
+      }
+      await transaction.exec(`
+        SELECT setval(
+          pg_get_serial_sequence('roles', 'id'),
+          COALESCE(MAX(id), 1),
+          COUNT(*) > 0
+        )
+        FROM roles;
+      `);
+      await transaction
+        .prepare(
+          "INSERT INTO nova_sqlite_imports (source_fingerprint, imported_at, row_counts) VALUES (?, ?, ?)",
+        )
+        .run(sourceFingerprint, new Date().toISOString(), JSON.stringify(rowCounts));
+    });
+
+    console.log("SQLite data imported into PostgreSQL.", { rowCounts });
+    console.log("The local SQLite database and uploads were left unchanged.");
+  } finally {
+    try {
+      source.close();
+    } finally {
+      await target.close();
+    }
+  }
+}
+
+async function main() {
+  if (command === "migrate-postgres") {
+    await migratePostgres();
+    return;
+  }
+  if (command === "seed-postgres") {
+    await seedPostgres();
+    return;
+  }
+  if (command === "import-postgres") {
+    await importSqliteToPostgres();
+    return;
+  }
+
+  const db = await getDb();
+  if (command === "migrate") {
+    const applied = await runMigrations(db);
+    console.log("Database migrations verified.", { applied });
+  } else if (command === "seed") {
+    const result = await seedDatabase(db);
+    await printSeedSummary(db, result);
+  } else {
+    throw new Error(`Unknown db command: ${command}`);
+  }
+}
+
+main().catch((error) => {
+  console.error("Database command failed.", error);
+  process.exitCode = 1;
+});

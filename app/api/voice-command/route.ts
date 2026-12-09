@@ -21,7 +21,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   const parsed = await parseValidatedJson(request, voiceCommandRequestSchema);
   if (!parsed.ok) return parsed.response;
 
-  const action = resolveVoiceCommand(
+  const action = await resolveVoiceCommand(
     parsed.data.transcript,
     auth.user,
     parsed.data.language ?? auth.user.preferredLanguage,

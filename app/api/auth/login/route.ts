@@ -18,9 +18,9 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   const { email, password } = parsed.data;
-  const db = ensureSeeded();
+  const db = await ensureSeeded();
 
-  const row = db
+  const row = (await db
     .prepare(
       `
       SELECT id, password_hash, is_active
@@ -29,7 +29,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       LIMIT 1
     `,
     )
-    .get(email) as
+    .get(email)) as
     | { id: string; password_hash: string; is_active: number }
     | undefined;
 
@@ -41,8 +41,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
-  const { token } = createSessionForUser(row.id);
-  const user = getUserBySessionToken(token);
+  const { token } = await createSessionForUser(row.id);
+  const user = await getUserBySessionToken(token);
   const response = NextResponse.json({ user }, { status: 200 });
   attachSessionCookie(response, token);
   return response;

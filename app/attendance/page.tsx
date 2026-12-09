@@ -8,10 +8,10 @@ import {
 
 export default async function AttendancePage() {
   const user = await requirePageUser("/attendance");
-  const notifications = getNotificationsForUser(user.id);
+  const notifications = await getNotificationsForUser(user.id);
   const targetStudentId =
     user.role === "student" ? user.id : "user-demo-student";
-  const summary = getStudentAttendanceSummary(targetStudentId);
+  const summary = await getStudentAttendanceSummary(targetStudentId);
 
   return (
     <PortalShell user={user} unreadNotifications={notifications.unreadCount}>

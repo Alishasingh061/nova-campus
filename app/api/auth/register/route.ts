@@ -21,11 +21,11 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   const { fullName, email, password, program, semester, section, phone } =
     parsed.data;
-  const db = ensureSeeded();
+  const db = await ensureSeeded();
 
-  const existing = db
+  const existing = (await db
     .prepare("SELECT id FROM users WHERE email = ?")
-    .get(email) as { id: string } | undefined;
+    .get(email)) as { id: string } | undefined;
   if (existing) {
     return jsonError(
       409,
@@ -34,9 +34,9 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
-  const studentRole = db
+  const studentRole = (await db
     .prepare("SELECT id FROM roles WHERE name = 'student'")
-    .get() as { id: number } | undefined;
+    .get()) as { id: number } | undefined;
   if (!studentRole) {
     return jsonError(500, "ROLE_MISSING", "Student role is not configured.");
   }
@@ -45,8 +45,8 @@ export async function POST(request: Request): Promise<NextResponse> {
   const now = new Date().toISOString();
 
   try {
-    withTransaction(db, () => {
-      db.prepare(
+    await withTransaction(db, async (transaction) => {
+      await transaction.prepare(
         `
         INSERT INTO users (
           id, email, password_hash, full_name, role_id,
@@ -64,13 +64,13 @@ export async function POST(request: Request): Promise<NextResponse> {
         now,
       );
 
-      const studentCountRow = db
+      const studentCountRow = (await transaction
         .prepare("SELECT COUNT(*) as count FROM student_profiles")
-        .get() as { count: number };
-      const rollSeq = String(studentCountRow.count + 43).padStart(3, "0");
+        .get()) as { count: number };
+      const rollSeq = String(Number(studentCountRow.count) + 43).padStart(3, "0");
       const rollNumber = `NOVA-2026-CS-${rollSeq}`;
 
-      db.prepare(
+      await transaction.prepare(
         `
         INSERT INTO student_profiles (
           user_id, roll_number, program, semester, section,
@@ -88,9 +88,9 @@ export async function POST(request: Request): Promise<NextResponse> {
         now,
       );
 
-      enrollStudentInCoreSubjects(db, userId);
+      await enrollStudentInCoreSubjects(transaction, userId);
 
-      db.prepare(
+      await transaction.prepare(
         `
         INSERT INTO notifications (
           id, user_id, type, title, message, link, is_read, created_at
@@ -113,8 +113,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
-  const { token } = createSessionForUser(userId);
-  const user = getUserBySessionToken(token);
+  const { token } = await createSessionForUser(userId);
+  const user = await getUserBySessionToken(token);
   const response = NextResponse.json({ user }, { status: 201 });
   attachSessionCookie(response, token);
   return response;

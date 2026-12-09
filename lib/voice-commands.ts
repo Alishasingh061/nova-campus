@@ -70,11 +70,11 @@ function detectCategoryFromTranscript(
   return undefined;
 }
 
-export function resolveVoiceCommand(
+export async function resolveVoiceCommand(
   transcript: string,
   user: SessionUser,
   language: SupportedLanguage = user.preferredLanguage,
-): VoiceCommandAction {
+): Promise<VoiceCommandAction> {
   const clean = transcript.trim();
   const isHindi = language === "hi-IN";
 
@@ -140,8 +140,8 @@ export function resolveVoiceCommand(
   ) {
     const complaints =
       user.role === "admin"
-        ? getComplaintsForAdmin()
-        : getComplaintsForStudent(user.id);
+        ? await getComplaintsForAdmin()
+        : await getComplaintsForStudent(user.id);
 
     if (complaints.length === 0) {
       return {
@@ -198,7 +198,7 @@ export function resolveVoiceCommand(
   if (isAttendanceQuestion || (matchedSubjectAlias && /attendance|अटेंडेंस/i.test(clean))) {
     const targetStudentId =
       user.role === "student" ? user.id : "user-demo-student";
-    const summary = getStudentAttendanceSummary(targetStudentId);
+    const summary = await getStudentAttendanceSummary(targetStudentId);
 
     if (/lowest|minimum|least|कम|सबसे\s*कम/i.test(clean)) {
       const low = summary.lowestSubject;
@@ -283,7 +283,7 @@ export function resolveVoiceCommand(
       clean,
     )
   ) {
-    const slots = getTimetableSlots(user.profile?.section);
+    const slots = await getTimetableSlots(user.profile?.section);
     const highlights = getScheduleHighlights(slots);
 
     if (/next\s+class|अगली\s*क्लास/i.test(clean)) {

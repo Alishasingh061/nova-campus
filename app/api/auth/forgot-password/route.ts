@@ -14,10 +14,10 @@ export async function POST(request: Request): Promise<NextResponse> {
     return parsed.response;
   }
 
-  const db = ensureSeeded();
-  const user = db
+  const db = await ensureSeeded();
+  const user = (await db
     .prepare("SELECT id FROM users WHERE email = ? AND is_active = 1 LIMIT 1")
-    .get(parsed.data.email) as { id: string } | undefined;
+    .get(parsed.data.email)) as { id: string } | undefined;
 
   let resetPreviewUrl: string | undefined;
 
@@ -27,7 +27,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     const now = new Date();
     const expiresAt = new Date(now.getTime() + 30 * 60 * 1000).toISOString();
 
-    db.prepare(
+    await db.prepare(
       `
       UPDATE password_reset_tokens
       SET used_at = ?
@@ -35,7 +35,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     `,
     ).run(now.toISOString(), user.id);
 
-    db.prepare(
+    await db.prepare(
       `
       INSERT INTO password_reset_tokens (id, user_id, token_hash, expires_at, used_at, created_at)
       VALUES (?, ?, ?, ?, NULL, ?)

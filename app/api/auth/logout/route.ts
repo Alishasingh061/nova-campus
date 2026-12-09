@@ -12,7 +12,7 @@ export async function POST(): Promise<NextResponse> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (token) {
-    deleteSessionByToken(token);
+    await deleteSessionByToken(token);
   }
 
   const response = NextResponse.json({ success: true }, { status: 200 });

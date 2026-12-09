@@ -47,16 +47,16 @@ const user: SessionUser = {
 describe("resolveVoiceCommand", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    getComplaintsForStudent.mockReturnValue([
+    getComplaintsForStudent.mockResolvedValue([
       { id: "CMP-42", title: "Timetable issue", status: "Under Review" },
     ]);
-    getComplaintsForAdmin.mockReturnValue([]);
-    getStudentAttendanceSummary.mockReturnValue({
+    getComplaintsForAdmin.mockResolvedValue([]);
+    getStudentAttendanceSummary.mockResolvedValue({
       overall: { percentage: 80, presentCount: 8, totalCount: 10 },
       subjects: [],
       lowestSubject: null,
     });
-    getTimetableSlots.mockReturnValue([]);
+    getTimetableSlots.mockResolvedValue([]);
     getScheduleHighlights.mockReturnValue({
       nextClass: {
         subjectName: "Database Systems",
@@ -76,8 +76,8 @@ describe("resolveVoiceCommand", () => {
     ["Open timetable.", "/schedule"],
     ["Show my subjects.", "/subjects"],
     ["Open complaints.", "/complaints"],
-  ])("navigates for %s", (transcript, path) => {
-    expect(resolveVoiceCommand(transcript, user)).toMatchObject({
+  ])("navigates for %s", async (transcript, path) => {
+    await expect(resolveVoiceCommand(transcript, user)).resolves.toMatchObject({
       type: "navigate",
       path,
     });
@@ -85,23 +85,23 @@ describe("resolveVoiceCommand", () => {
 
   it.each(["Show my attendance.", "What is my attendance?"])(
     "answers attendance queries such as %s",
-    (transcript) => {
-      expect(resolveVoiceCommand(transcript, user)).toMatchObject({
+    async (transcript) => {
+      await expect(resolveVoiceCommand(transcript, user)).resolves.toMatchObject({
         type: "speak",
         navigateTo: "/attendance",
       });
     },
   );
 
-  it("opens the latest complaint for a tracking request", () => {
-    expect(resolveVoiceCommand("Track my complaint.", user)).toMatchObject({
+  it("opens the latest complaint for a tracking request", async () => {
+    await expect(resolveVoiceCommand("Track my complaint.", user)).resolves.toMatchObject({
       type: "speak",
       navigateTo: "/complaints/CMP-42",
     });
   });
 
-  it("answers next-class questions using the timetable", () => {
-    expect(resolveVoiceCommand("What is my next class?", user)).toMatchObject({
+  it("answers next-class questions using the timetable", async () => {
+    await expect(resolveVoiceCommand("What is my next class?", user)).resolves.toMatchObject({
       type: "speak",
       navigateTo: "/schedule",
       spokenText: expect.stringContaining("Database Systems"),

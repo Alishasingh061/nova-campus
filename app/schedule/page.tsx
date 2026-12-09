@@ -9,8 +9,8 @@ import {
 
 export default async function SchedulePage() {
   const user = await requirePageUser("/schedule");
-  const notifications = getNotificationsForUser(user.id);
-  const slots = getTimetableSlots(user.profile?.section);
+  const notifications = await getNotificationsForUser(user.id);
+  const slots = await getTimetableSlots(user.profile?.section);
   const highlights = getScheduleHighlights(slots);
 
   return (

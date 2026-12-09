@@ -1,4 +1,4 @@
-import type { DatabaseSync } from "node:sqlite";
+import type { Database } from "./database";
 import { getDb, withTransaction } from "./db";
 import { hashPassword } from "./password";
 
@@ -452,14 +452,14 @@ const TIMETABLE_SEED = [
   },
 ] as const;
 
-export function enrollStudentInCoreSubjects(
-  db: DatabaseSync,
+export async function enrollStudentInCoreSubjects(
+  db: Database,
   studentUserId: string,
-): void {
+): Promise<void> {
   const now = new Date().toISOString();
-  const subjects = db
+  const subjects = (await db
     .prepare("SELECT id FROM subjects")
-    .all() as Array<{ id: string }>;
+    .all()) as Array<{ id: string }>;
 
   const insertEnrollment = db.prepare(`
     INSERT OR IGNORE INTO enrollments (id, student_user_id, subject_id, enrolled_at)
@@ -467,7 +467,7 @@ export function enrollStudentInCoreSubjects(
   `);
 
   for (const subject of subjects) {
-    insertEnrollment.run(
+    await insertEnrollment.run(
       `enr-${studentUserId}-${subject.id}`,
       studentUserId,
       subject.id,
@@ -476,44 +476,45 @@ export function enrollStudentInCoreSubjects(
   }
 }
 
-export function seedDatabase(
-  db: DatabaseSync = getDb(),
+export async function seedDatabase(
+  database: Database | undefined = undefined,
   overrides?: Partial<SeedUserConfig>,
-): {
+): Promise<{
   demoStudentId: string;
   adminUserId: string;
   facultyUserId: string;
-} {
+}> {
   const config = readSeedConfig(overrides);
   const now = new Date().toISOString();
+  const db = database ?? (await getDb());
 
-  return withTransaction(db, () => {
+  return withTransaction(db, async (db) => {
     const insertRole = db.prepare(`
       INSERT OR IGNORE INTO roles (name, description) VALUES (?, ?)
     `);
-    insertRole.run("student", "Enrolled student with portal and voice access");
-    insertRole.run("faculty", "Course instructor authorized to mark attendance");
-    insertRole.run(
+    await insertRole.run("student", "Enrolled student with portal and voice access");
+    await insertRole.run("faculty", "Course instructor authorized to mark attendance");
+    await insertRole.run(
       "admin",
       "Portal administrator authorized to manage timetables, attendance, and complaints",
     );
 
-    const roleRows = db
+    const roleRows = (await db
       .prepare("SELECT id, name FROM roles")
-      .all() as Array<{ id: number; name: string }>;
+      .all()) as Array<{ id: number; name: string }>;
     const roleMap = new Map(roleRows.map((row) => [row.name, row.id]));
 
-    const upsertUser = (params: {
+    const upsertUser = async (params: {
       id: string;
       email: string;
       password: string;
       fullName: string;
       roleName: "student" | "faculty" | "admin";
       isDemo: number;
-    }): string => {
-      const existing = db
+    }): Promise<string> => {
+      const existing = (await db
         .prepare("SELECT id FROM users WHERE email = ?")
-        .get(params.email) as { id: string } | undefined;
+        .get(params.email)) as { id: string } | undefined;
 
       if (existing) {
         return existing.id;
@@ -524,13 +525,14 @@ export function seedDatabase(
         throw new Error(`Role ${params.roleName} not found.`);
       }
 
-      db.prepare(
+      await db.prepare(
         `
         INSERT INTO users (
           id, email, password_hash, full_name, role_id,
           is_active, is_demo, preferred_language, voice_enabled,
           created_at, updated_at
         ) VALUES (?, ?, ?, ?, ?, 1, ?, 'en-IN', 1, ?, ?)
+        ON CONFLICT (email) DO NOTHING
       `,
       ).run(
         params.id,
@@ -542,10 +544,16 @@ export function seedDatabase(
         now,
         now,
       );
-      return params.id;
+      const inserted = (await db
+        .prepare("SELECT id FROM users WHERE email = ?")
+        .get(params.email)) as { id: string } | undefined;
+      if (!inserted) {
+        throw new Error(`Could not create or load user ${params.email}.`);
+      }
+      return inserted.id;
     };
 
-    const demoStudentId = upsertUser({
+    const demoStudentId = await upsertUser({
       id: "user-demo-student",
       email: config.demoEmail,
       password: config.demoPassword,
@@ -554,7 +562,7 @@ export function seedDatabase(
       isDemo: 1,
     });
 
-    const adminUserId = upsertUser({
+    const adminUserId = await upsertUser({
       id: "user-admin",
       email: config.adminEmail,
       password: config.adminPassword,
@@ -563,7 +571,7 @@ export function seedDatabase(
       isDemo: 0,
     });
 
-    const facultyUserId = upsertUser({
+    const facultyUserId = await upsertUser({
       id: "user-faculty-rohan",
       email: config.facultyEmail,
       password: config.facultyPassword,
@@ -572,7 +580,7 @@ export function seedDatabase(
       isDemo: 0,
     });
 
-    db.prepare(
+    await db.prepare(
       `
       INSERT OR IGNORE INTO student_profiles (
         user_id, roll_number, program, semester, section,
@@ -595,7 +603,7 @@ export function seedDatabase(
       INSERT OR IGNORE INTO faculty (id, user_id, name, email, department, designation)
       VALUES (?, ?, ?, ?, ?, ?)
     `);
-    insertFaculty.run(
+    await insertFaculty.run(
       "fac-rohan",
       facultyUserId,
       config.facultyName,
@@ -603,7 +611,7 @@ export function seedDatabase(
       "Computer Science",
       "Associate Professor",
     );
-    insertFaculty.run(
+    await insertFaculty.run(
       "fac-kavita",
       null,
       "Dr. Kavita Iyer",
@@ -611,7 +619,7 @@ export function seedDatabase(
       "Computer Science",
       "Professor",
     );
-    insertFaculty.run(
+    await insertFaculty.run(
       "fac-arjun",
       null,
       "Prof. Arjun Deshmukh",
@@ -619,7 +627,7 @@ export function seedDatabase(
       "Computer Science",
       "Assistant Professor",
     );
-    insertFaculty.run(
+    await insertFaculty.run(
       "fac-sunita",
       null,
       "Dr. Sunita Kulkarni",
@@ -634,7 +642,7 @@ export function seedDatabase(
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `);
     for (const subject of SUBJECTS_SEED) {
-      insertSubject.run(
+      await insertSubject.run(
         subject.id,
         subject.code,
         subject.name,
@@ -646,7 +654,7 @@ export function seedDatabase(
       );
     }
 
-    enrollStudentInCoreSubjects(db, demoStudentId);
+    await enrollStudentInCoreSubjects(db, demoStudentId);
 
     const insertTimetable = db.prepare(`
       INSERT OR IGNORE INTO timetable (
@@ -655,7 +663,7 @@ export function seedDatabase(
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'CSE-A', ?)
     `);
     for (const slot of TIMETABLE_SEED) {
-      insertTimetable.run(
+      await insertTimetable.run(
         slot.id,
         slot.subjectId,
         slot.facultyId,
@@ -686,7 +694,7 @@ export function seedDatabase(
         const status = subject.absentIndices.has(i) ? "absent" : "present";
         const startTime = i % 2 === 0 ? "09:00" : "11:00";
 
-        insertSession.run(
+        await insertSession.run(
           sessionId,
           subject.id,
           subject.facultyId,
@@ -697,7 +705,7 @@ export function seedDatabase(
           `${sessionDate}T10:00:00.000Z`,
         );
 
-        insertRecord.run(
+        await insertRecord.run(
           `rec-${demoStudentId}-${sessionId}`,
           sessionId,
           demoStudentId,
@@ -709,12 +717,12 @@ export function seedDatabase(
       }
     }
 
-    const existingDemoComplaints = db
+    const existingDemoComplaints = (await db
       .prepare("SELECT COUNT(*) as count FROM complaints WHERE student_user_id = ?")
-      .get(demoStudentId) as { count: number };
+      .get(demoStudentId)) as { count: number };
 
-    if (existingDemoComplaints.count === 0) {
-      db.prepare(
+    if (Number(existingDemoComplaints.count) === 0) {
+      await db.prepare(
         `
         INSERT INTO complaints (
           id, student_user_id, title, category, description, priority,
@@ -722,6 +730,7 @@ export function seedDatabase(
           attachment_name, attachment_mime, attachment_path,
           resolution_notes, created_at, updated_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, ?)
+        ON CONFLICT DO NOTHING
       `,
       ).run(
         "CMP-2026-0001",
@@ -738,11 +747,12 @@ export function seedDatabase(
         "2026-11-21T11:30:00.000Z",
       );
 
-      db.prepare(
+      await db.prepare(
         `
         INSERT INTO complaint_updates (
           id, complaint_id, actor_user_id, actor_role, status, comment, is_resolution, created_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT DO NOTHING
       `,
       ).run(
         "upd-cmp-1-1",
@@ -755,11 +765,12 @@ export function seedDatabase(
         "2026-11-20T09:15:00.000Z",
       );
 
-      db.prepare(
+      await db.prepare(
         `
         INSERT INTO complaint_updates (
           id, complaint_id, actor_user_id, actor_role, status, comment, is_resolution, created_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT DO NOTHING
       `,
       ).run(
         "upd-cmp-1-2",
@@ -772,7 +783,7 @@ export function seedDatabase(
         "2026-11-21T11:30:00.000Z",
       );
 
-      db.prepare(
+      await db.prepare(
         `
         INSERT INTO complaints (
           id, student_user_id, title, category, description, priority,
@@ -780,6 +791,7 @@ export function seedDatabase(
           attachment_name, attachment_mime, attachment_path,
           resolution_notes, created_at, updated_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, ?)
+        ON CONFLICT DO NOTHING
       `,
       ).run(
         "CMP-2026-0002",
@@ -836,11 +848,12 @@ export function seedDatabase(
       ];
 
       for (const update of cmp2Updates) {
-        db.prepare(
+        await db.prepare(
           `
           INSERT INTO complaint_updates (
             id, complaint_id, actor_user_id, actor_role, status, comment, is_resolution, created_at
           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT DO NOTHING
         `,
         ).run(
           update.id,
@@ -860,7 +873,7 @@ export function seedDatabase(
         id, user_id, type, title, message, link, is_read, created_at
       ) VALUES (?, ?, ?, ?, ?, ?, 0, ?)
     `);
-    insertNotif.run(
+    await insertNotif.run(
       "notif-demo-low-math2",
       demoStudentId,
       "attendance",
@@ -869,7 +882,7 @@ export function seedDatabase(
       "/attendance",
       "2026-12-07T11:15:00.000Z",
     );
-    insertNotif.run(
+    await insertNotif.run(
       "notif-demo-cmp-1",
       demoStudentId,
       "complaint",
@@ -878,7 +891,7 @@ export function seedDatabase(
       "/complaints/CMP-2026-0001",
       "2026-11-21T11:30:00.000Z",
     );
-    insertNotif.run(
+    await insertNotif.run(
       "notif-demo-schedule",
       demoStudentId,
       "schedule",
@@ -893,17 +906,26 @@ export function seedDatabase(
 }
 
 let autoSeeded = false;
+let autoSeedPromise: Promise<void> | undefined;
 
-export function ensureSeeded(): DatabaseSync {
-  const db = getDb();
+export async function ensureSeeded(): Promise<Database> {
+  const db = await getDb();
   if (!autoSeeded) {
-    const row = db
-      .prepare("SELECT COUNT(*) as count FROM roles")
-      .get() as { count: number };
-    if (row.count === 0) {
-      seedDatabase(db);
+    if (!autoSeedPromise) {
+      autoSeedPromise = (async () => {
+        const row = (await db
+          .prepare("SELECT COUNT(*) as count FROM roles")
+          .get()) as { count: number };
+        if (Number(row.count) === 0) {
+          await seedDatabase(db);
+        }
+        autoSeeded = true;
+      })().catch((error: unknown) => {
+        autoSeedPromise = undefined;
+        throw error;
+      });
     }
-    autoSeeded = true;
+    await autoSeedPromise;
   }
   return db;
 }

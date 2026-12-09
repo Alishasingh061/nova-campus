@@ -21,10 +21,10 @@ import AdminAttendanceForm from "../../components/AdminAttendanceForm";
 
 export default async function AdminPage() {
   const user = await requirePageUser("/admin", ["admin", "faculty"]);
-  const notifications = getNotificationsForUser(user.id);
-  const stats = getPortalStats();
-  const complaints = user.role === "admin" ? getComplaintsForAdmin() : [];
-  const timetableSlots = getTimetableSlots();
+  const notifications = await getNotificationsForUser(user.id);
+  const stats = await getPortalStats();
+  const complaints = user.role === "admin" ? await getComplaintsForAdmin() : [];
+  const timetableSlots = await getTimetableSlots();
 
   const openComplaints = complaints.filter((c) =>
     ["Submitted", "Under Review", "In Progress"].includes(c.status),

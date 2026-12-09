@@ -1,15 +1,46 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
-import Home from "../app/page";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { SessionUser } from "../lib/auth";
+import AssistantWorkspace from "../components/AssistantWorkspace";
 import ChatMessage from "../components/ChatMessage";
 import MessageInput from "../components/MessageInput";
 import ResultCard from "../components/ResultCard";
 import VoiceButton from "../components/VoiceButton";
+import Home from "../app/page";
+
+const mocks = vi.hoisted(() => ({
+  getSessionUser: vi.fn<() => Promise<SessionUser | null>>(),
+  redirect: vi.fn<(destination: string) => never>((destination) => {
+    throw new Error(`redirect:${destination}`);
+  }),
+}));
+
+vi.mock("../lib/auth", () => ({
+  getSessionUser: mocks.getSessionUser,
+}));
+
+vi.mock("next/navigation", () => ({
+  redirect: mocks.redirect,
+}));
+
+beforeEach(() => {
+  mocks.getSessionUser.mockReset().mockResolvedValue(null);
+  mocks.redirect.mockReset().mockImplementation((destination) => {
+    throw new Error(`redirect:${destination}`);
+  });
+});
+
+describe("home route", () => {
+  it("calls the async server page and verifies its redirect as a function", async () => {
+    await expect(Home()).rejects.toThrow("redirect:/login");
+    expect(mocks.redirect).toHaveBeenCalledWith("/login");
+  });
+});
 
 describe("NOVA assistant interface", () => {
   it("renders the accessible workspace and demo boundaries", () => {
-    const markup = renderToStaticMarkup(createElement(Home));
+    const markup = renderToStaticMarkup(createElement(AssistantWorkspace));
 
     expect(markup).toContain("<main");
     expect(markup).toContain("<h1");
@@ -23,7 +54,7 @@ describe("NOVA assistant interface", () => {
   });
 
   it("keeps text alternatives clear when browser speech is unavailable", () => {
-    const markup = renderToStaticMarkup(createElement(Home));
+    const markup = renderToStaticMarkup(createElement(AssistantWorkspace));
 
     expect(markup).toMatch(
       /<button(?=[^>]*disabled="")(?=[^>]*aria-label="Voice input unavailable in this browser")[^>]*>/,

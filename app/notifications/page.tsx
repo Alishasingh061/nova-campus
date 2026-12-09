@@ -5,7 +5,7 @@ import { getNotificationsForUser } from "../../lib/portal-data";
 
 export default async function NotificationsPage() {
   const user = await requirePageUser("/notifications");
-  const notifications = getNotificationsForUser(user.id);
+  const notifications = await getNotificationsForUser(user.id);
 
   return (
     <PortalShell user={user} unreadNotifications={notifications.unreadCount}>

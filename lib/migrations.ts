@@ -1,4 +1,4 @@
-import type { DatabaseSync } from "node:sqlite";
+import type { Database } from "./database";
 
 type Migration = {
   version: number;
@@ -186,8 +186,8 @@ export const migrations: Migration[] = [
   },
 ];
 
-export function runMigrations(db: DatabaseSync): number[] {
-  db.exec(`
+export async function runMigrations(db: Database): Promise<number[]> {
+  await db.exec(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
       version INTEGER PRIMARY KEY,
       name TEXT NOT NULL,
@@ -195,9 +195,9 @@ export function runMigrations(db: DatabaseSync): number[] {
     );
   `);
 
-  const appliedRows = db
+  const appliedRows = (await db
     .prepare("SELECT version FROM schema_migrations")
-    .all() as Array<{ version: number }>;
+    .all()) as Array<{ version: number }>;
   const appliedVersions = new Set(appliedRows.map((row) => row.version));
 
   const newlyApplied: number[] = [];
@@ -207,18 +207,22 @@ export function runMigrations(db: DatabaseSync): number[] {
       continue;
     }
 
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      db.exec(migration.sql);
-      db.prepare(
-        "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
-      ).run(migration.version, migration.name, new Date().toISOString());
-      db.exec("COMMIT");
-      newlyApplied.push(migration.version);
-    } catch (error) {
-      db.exec("ROLLBACK");
-      throw error;
-    }
+    const migrationSql =
+      db.dialect === "postgres"
+        ? migration.sql.replace(
+            /INTEGER PRIMARY KEY AUTOINCREMENT/g,
+            "SERIAL PRIMARY KEY",
+          )
+        : migration.sql;
+    await db.transaction(async (transaction) => {
+      await transaction.exec(migrationSql);
+      await transaction
+        .prepare(
+          "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
+        )
+        .run(migration.version, migration.name, new Date().toISOString());
+    });
+    newlyApplied.push(migration.version);
   }
 
   return newlyApplied;

@@ -33,7 +33,7 @@ export async function GET(request: Request): Promise<NextResponse> {
       ? auth.user.id
       : requestedStudentId || "user-demo-student";
 
-  const summary = getStudentAttendanceSummary(targetStudentId);
+  const summary = await getStudentAttendanceSummary(targetStudentId);
   return NextResponse.json({ studentUserId: targetStudentId, ...summary });
 }
 
@@ -44,10 +44,10 @@ export async function POST(request: Request): Promise<NextResponse> {
   const parsed = await parseValidatedJson(request, markAttendanceSchema);
   if (!parsed.ok) return parsed.response;
 
-  const db = ensureSeeded();
-  const subject = db
+  const db = await ensureSeeded();
+  const subject = (await db
     .prepare("SELECT id, name, faculty_id FROM subjects WHERE id = ?")
-    .get(parsed.data.subjectId) as
+    .get(parsed.data.subjectId)) as
     | { id: string; name: string; faculty_id: string }
     | undefined;
 
@@ -57,22 +57,22 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   const now = new Date().toISOString();
 
-  const sessionId = withTransaction(db, () => {
-    const existingSession = db
+  const sessionId = await withTransaction(db, async (transaction) => {
+    const existingSession = (await transaction
       .prepare(
         `
         SELECT id FROM attendance_sessions
         WHERE subject_id = ? AND session_date = ? AND start_time = ?
       `,
       )
-      .get(subject.id, parsed.data.sessionDate, parsed.data.startTime) as
+      .get(subject.id, parsed.data.sessionDate, parsed.data.startTime)) as
       | { id: string }
       | undefined;
 
     const targetSessionId = existingSession?.id ?? `sess-${randomUUID()}`;
 
     if (!existingSession) {
-      db.prepare(
+      await transaction.prepare(
         `
         INSERT INTO attendance_sessions (
           id, subject_id, faculty_id, session_date, start_time, topic, created_by, created_at
@@ -89,13 +89,12 @@ export async function POST(request: Request): Promise<NextResponse> {
         now,
       );
     } else {
-      db.prepare("UPDATE attendance_sessions SET topic = ? WHERE id = ?").run(
-        parsed.data.topic,
-        targetSessionId,
-      );
+      await transaction
+        .prepare("UPDATE attendance_sessions SET topic = ? WHERE id = ?")
+        .run(parsed.data.topic, targetSessionId);
     }
 
-    const upsertRecord = db.prepare(`
+    const upsertRecord = transaction.prepare(`
       INSERT INTO attendance_records (
         id, session_id, student_user_id, status, remarks, marked_by, updated_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -107,7 +106,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     `);
 
     for (const item of parsed.data.records) {
-      upsertRecord.run(
+      await upsertRecord.run(
         `rec-${randomUUID()}`,
         targetSessionId,
         item.studentUserId,
@@ -122,12 +121,12 @@ export async function POST(request: Request): Promise<NextResponse> {
   });
 
   for (const item of parsed.data.records) {
-    const summary = getStudentAttendanceSummary(item.studentUserId);
+    const summary = await getStudentAttendanceSummary(item.studentUserId);
     const subjectStat = summary.subjects.find(
       (s) => s.subjectId === subject.id,
     );
     if (subjectStat && subjectStat.isLowAttendance) {
-      db.prepare(
+      await db.prepare(
         `
         INSERT INTO notifications (
           id, user_id, type, title, message, link, is_read, created_at

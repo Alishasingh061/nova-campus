@@ -17,8 +17,8 @@ export default async function ComplaintDetailPage({
 }) {
   const user = await requirePageUser("/complaints");
   const { id } = await params;
-  const notifications = getNotificationsForUser(user.id);
-  const detail = getComplaintDetail(id, user);
+  const notifications = await getNotificationsForUser(user.id);
+  const detail = await getComplaintDetail(id, user);
 
   if (!detail) {
     notFound();

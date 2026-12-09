@@ -39,11 +39,11 @@ export function getSessionSecret(): string {
   return "nova-local-dev-session-secret";
 }
 
-export function createSessionForUser(userId: string): {
+export async function createSessionForUser(userId: string): Promise<{
   token: string;
   expiresAt: string;
-} {
-  const db = ensureSeeded();
+}> {
+  const db = await ensureSeeded();
   const token = generateOpaqueToken();
   const tokenHash = hashOpaqueToken(token, getSessionSecret());
   const now = new Date();
@@ -51,7 +51,7 @@ export function createSessionForUser(userId: string): {
     now.getTime() + SESSION_TTL_SECONDS * 1000,
   ).toISOString();
 
-  db.prepare(
+  await db.prepare(
     `
     INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at)
     VALUES (?, ?, ?, ?, ?)
@@ -88,22 +88,24 @@ export function clearSessionCookie(response: NextResponse): void {
   });
 }
 
-export function deleteSessionByToken(token: string): void {
-  const db = ensureSeeded();
+export async function deleteSessionByToken(token: string): Promise<void> {
+  const db = await ensureSeeded();
   const tokenHash = hashOpaqueToken(token, getSessionSecret());
-  db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(tokenHash);
+  await db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(tokenHash);
 }
 
-export function getUserBySessionToken(token: string): SessionUser | null {
+export async function getUserBySessionToken(
+  token: string,
+): Promise<SessionUser | null> {
   if (!token) {
     return null;
   }
 
-  const db = ensureSeeded();
+  const db = await ensureSeeded();
   const tokenHash = hashOpaqueToken(token, getSessionSecret());
   const nowIso = new Date().toISOString();
 
-  const row = db
+  const row = (await db
     .prepare(
       `
       SELECT
@@ -131,7 +133,7 @@ export function getUserBySessionToken(token: string): SessionUser | null {
       LIMIT 1
     `,
     )
-    .get(tokenHash, nowIso) as
+    .get(tokenHash, nowIso)) as
     | {
         id: string;
         email: string;

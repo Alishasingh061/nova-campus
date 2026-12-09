@@ -12,7 +12,7 @@ export async function GET(): Promise<NextResponse> {
   const auth = await requireApiUser();
   if (!auth.ok) return auth.response;
 
-  const slots = getTimetableSlots(auth.user.profile?.section);
+  const slots = await getTimetableSlots(auth.user.profile?.section);
   const highlights = getScheduleHighlights(slots);
   return NextResponse.json({ slots, ...highlights });
 }
@@ -24,10 +24,10 @@ export async function POST(request: Request): Promise<NextResponse> {
   const parsed = await parseValidatedJson(request, timetableUpdateSchema);
   if (!parsed.ok) return parsed.response;
 
-  const db = ensureSeeded();
-  const subject = db
+  const db = await ensureSeeded();
+  const subject = (await db
     .prepare("SELECT id, faculty_id FROM subjects WHERE id = ?")
-    .get(parsed.data.subjectId) as
+    .get(parsed.data.subjectId)) as
     | { id: string; faculty_id: string }
     | undefined;
 
@@ -38,7 +38,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   const id = `tt-${randomUUID()}`;
   const now = new Date().toISOString();
 
-  db.prepare(
+  await db.prepare(
     `
     INSERT INTO timetable (
       id, subject_id, faculty_id, day_of_week, start_time, end_time,
@@ -59,7 +59,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   );
 
   return NextResponse.json(
-    { id, slots: getTimetableSlots() },
+    { id, slots: await getTimetableSlots() },
     { status: 201 },
   );
 }

@@ -11,11 +11,11 @@ import ComplaintsClient from "../../components/ComplaintsClient";
 
 export default async function ComplaintsPage() {
   const user = await requirePageUser("/complaints");
-  const notifications = getNotificationsForUser(user.id);
+  const notifications = await getNotificationsForUser(user.id);
   const complaints =
     user.role === "admin"
-      ? getComplaintsForAdmin()
-      : getComplaintsForStudent(user.id);
+      ? await getComplaintsForAdmin()
+      : await getComplaintsForStudent(user.id);
 
   return (
     <PortalShell user={user} unreadNotifications={notifications.unreadCount}>

@@ -18,24 +18,24 @@ export async function PATCH(
   const parsed = await parseValidatedJson(request, timetableUpdateSchema);
   if (!parsed.ok) return parsed.response;
 
-  const db = ensureSeeded();
-  const existing = db
+  const db = await ensureSeeded();
+  const existing = (await db
     .prepare("SELECT id FROM timetable WHERE id = ?")
-    .get(id) as { id: string } | undefined;
+    .get(id)) as { id: string } | undefined;
   if (!existing) {
     return jsonError(404, "SLOT_NOT_FOUND", "Timetable slot not found.");
   }
 
-  const subject = db
+  const subject = (await db
     .prepare("SELECT id, faculty_id FROM subjects WHERE id = ?")
-    .get(parsed.data.subjectId) as
+    .get(parsed.data.subjectId)) as
     | { id: string; faculty_id: string }
     | undefined;
   if (!subject) {
     return jsonError(404, "SUBJECT_NOT_FOUND", "Selected subject not found.");
   }
 
-  db.prepare(
+  await db.prepare(
     `
     UPDATE timetable
     SET subject_id = ?, faculty_id = ?, day_of_week = ?,
@@ -56,7 +56,7 @@ export async function PATCH(
     id,
   );
 
-  return NextResponse.json({ slots: getTimetableSlots() });
+  return NextResponse.json({ slots: await getTimetableSlots() });
 }
 
 export async function DELETE(
@@ -67,11 +67,11 @@ export async function DELETE(
   if (!auth.ok) return auth.response;
 
   const { id } = await context.params;
-  const db = ensureSeeded();
-  const result = db.prepare("DELETE FROM timetable WHERE id = ?").run(id);
+  const db = await ensureSeeded();
+  const result = await db.prepare("DELETE FROM timetable WHERE id = ?").run(id);
   if (result.changes === 0) {
     return jsonError(404, "SLOT_NOT_FOUND", "Timetable slot not found.");
   }
 
-  return NextResponse.json({ slots: getTimetableSlots() });
+  return NextResponse.json({ slots: await getTimetableSlots() });
 }

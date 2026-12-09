@@ -9,8 +9,8 @@ import {
 
 export default async function SubjectsPage() {
   const user = await requirePageUser("/subjects");
-  const notifications = getNotificationsForUser(user.id);
-  const subjects = getSubjectsForUser(user);
+  const notifications = await getNotificationsForUser(user.id);
+  const subjects = await getSubjectsForUser(user);
 
   return (
     <PortalShell user={user} unreadNotifications={notifications.unreadCount}>

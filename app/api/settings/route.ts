@@ -23,8 +23,8 @@ export async function PATCH(request: Request): Promise<NextResponse> {
   const parsed = await parseValidatedJson(request, settingsUpdateSchema);
   if (!parsed.ok) return parsed.response;
 
-  const db = ensureSeeded();
-  db.prepare(
+  const db = await ensureSeeded();
+  await db.prepare(
     `
     UPDATE users
     SET preferred_language = ?, voice_enabled = ?, updated_at = ?

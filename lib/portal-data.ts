@@ -136,12 +136,12 @@ export function computeClassesNeededFor75(
   return Math.max(1, Math.ceil(3 * totalCount - 4 * presentCount));
 }
 
-export function getStudentAttendanceSummary(
+export async function getStudentAttendanceSummary(
   studentUserId: string,
-): StudentAttendanceSummary {
-  const db = ensureSeeded();
+): Promise<StudentAttendanceSummary> {
+  const db = await ensureSeeded();
 
-  const subjectRows = db
+  const subjectRows = (await db
     .prepare(
       `
       SELECT
@@ -160,11 +160,11 @@ export function getStudentAttendanceSummary(
       LEFT JOIN attendance_sessions ats ON ats.subject_id = s.id
       LEFT JOIN attendance_records ar ON ar.session_id = ats.id AND ar.student_user_id = ?
       WHERE e.student_user_id IS NOT NULL OR ar.student_user_id IS NOT NULL
-      GROUP BY s.id
+      GROUP BY s.id, f.name
       ORDER BY s.code ASC
     `,
     )
-    .all(studentUserId, studentUserId) as Array<{
+    .all(studentUserId, studentUserId)) as Array<{
     subject_id: string;
     subject_code: string;
     subject_name: string;
@@ -204,7 +204,7 @@ export function getStudentAttendanceSummary(
   const overallPercentage =
     overallTotal > 0 ? Math.round((overallPresent / overallTotal) * 100) : 0;
 
-  const monthlyRows = db
+  const monthlyRows = (await db
     .prepare(
       `
       SELECT
@@ -219,7 +219,7 @@ export function getStudentAttendanceSummary(
       ORDER BY month ASC
     `,
     )
-    .all(studentUserId) as Array<{
+    .all(studentUserId)) as Array<{
     month: string;
     present_count: number;
     absent_count: number;
@@ -240,7 +240,7 @@ export function getStudentAttendanceSummary(
     };
   });
 
-  const historyRows = db
+  const historyRows = (await db
     .prepare(
       `
       SELECT
@@ -262,7 +262,7 @@ export function getStudentAttendanceSummary(
       LIMIT 150
     `,
     )
-    .all(studentUserId) as Array<{
+    .all(studentUserId)) as Array<{
     id: string;
     session_id: string;
     subject_id: string;
@@ -313,10 +313,10 @@ export function getStudentAttendanceSummary(
   };
 }
 
-export function getSubjectsForUser(user: SessionUser) {
-  const db = ensureSeeded();
+export async function getSubjectsForUser(user: SessionUser) {
+  const db = await ensureSeeded();
 
-  const rows = db
+  const rows = (await db
     .prepare(
       `
       SELECT
@@ -336,7 +336,7 @@ export function getSubjectsForUser(user: SessionUser) {
       ORDER BY s.code ASC
     `,
     )
-    .all() as Array<{
+    .all()) as Array<{
     id: string;
     code: string;
     name: string;
@@ -351,12 +351,12 @@ export function getSubjectsForUser(user: SessionUser) {
   }>;
 
   const attendanceSummary =
-    user.role === "student" ? getStudentAttendanceSummary(user.id) : null;
+    user.role === "student" ? await getStudentAttendanceSummary(user.id) : null;
   const statsBySubject = new Map(
     attendanceSummary?.subjects.map((item) => [item.subjectId, item]) ?? [],
   );
 
-  const timetableSlots = getTimetableSlots();
+  const timetableSlots = await getTimetableSlots();
 
   return rows.map((row) => ({
     id: row.id,
@@ -377,9 +377,11 @@ export function getSubjectsForUser(user: SessionUser) {
   }));
 }
 
-export function getTimetableSlots(section?: string): TimetableSlot[] {
-  const db = ensureSeeded();
-  const rows = (
+export async function getTimetableSlots(
+  section?: string,
+): Promise<TimetableSlot[]> {
+  const db = await ensureSeeded();
+  const rows = (await (
     section
       ? db
           .prepare(
@@ -426,7 +428,7 @@ export function getTimetableSlots(section?: string): TimetableSlot[] {
         `,
           )
           .all()
-  ) as Array<{
+  )) as Array<{
     id: string;
     subject_id: string;
     subject_code: string;
@@ -593,11 +595,11 @@ const BASE_COMPLAINT_SELECT = `
   LEFT JOIN users au ON au.id = c.assigned_admin_id
 `;
 
-export function getComplaintsForStudent(
+export async function getComplaintsForStudent(
   studentUserId: string,
-): ComplaintSummary[] {
-  const db = ensureSeeded();
-  const rows = db
+): Promise<ComplaintSummary[]> {
+  const db = await ensureSeeded();
+  const rows = (await db
     .prepare(
       `
       ${BASE_COMPLAINT_SELECT}
@@ -605,19 +607,19 @@ export function getComplaintsForStudent(
       ORDER BY c.created_at DESC
     `,
     )
-    .all(studentUserId) as Array<Parameters<typeof mapComplaintRow>[0]>;
+    .all(studentUserId)) as Array<Parameters<typeof mapComplaintRow>[0]>;
 
   return rows.map(mapComplaintRow);
 }
 
-export function getComplaintsForAdmin(filters?: {
+export async function getComplaintsForAdmin(filters?: {
   query?: string;
   status?: string;
   category?: string;
   priority?: string;
   date?: string;
-}): ComplaintSummary[] {
-  const db = ensureSeeded();
+}): Promise<ComplaintSummary[]> {
+  const db = await ensureSeeded();
   const clauses: string[] = [];
   const params: string[] = [];
 
@@ -646,7 +648,7 @@ export function getComplaintsForAdmin(filters?: {
   }
 
   const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
-  const rows = db
+  const rows = (await db
     .prepare(
       `
       ${BASE_COMPLAINT_SELECT}
@@ -654,20 +656,20 @@ export function getComplaintsForAdmin(filters?: {
       ORDER BY c.updated_at DESC
     `,
     )
-    .all(...params) as Array<Parameters<typeof mapComplaintRow>[0]>;
+    .all(...params)) as Array<Parameters<typeof mapComplaintRow>[0]>;
 
   return rows.map(mapComplaintRow);
 }
 
-export function getComplaintDetail(
+export async function getComplaintDetail(
   complaintId: string,
   viewer: SessionUser,
-): {
+): Promise<{
   complaint: ComplaintSummary;
   updates: ComplaintUpdateItem[];
-} | null {
-  const db = ensureSeeded();
-  const row = db
+} | null> {
+  const db = await ensureSeeded();
+  const row = (await db
     .prepare(
       `
       ${BASE_COMPLAINT_SELECT}
@@ -675,7 +677,7 @@ export function getComplaintDetail(
       LIMIT 1
     `,
     )
-    .get(complaintId) as Parameters<typeof mapComplaintRow>[0] | undefined;
+    .get(complaintId)) as Parameters<typeof mapComplaintRow>[0] | undefined;
 
   if (!row) {
     return null;
@@ -685,7 +687,7 @@ export function getComplaintDetail(
     return null;
   }
 
-  const updateRows = db
+  const updateRows = (await db
     .prepare(
       `
       SELECT
@@ -704,7 +706,7 @@ export function getComplaintDetail(
       ORDER BY cu.created_at ASC
     `,
     )
-    .all(complaintId) as Array<{
+    .all(complaintId)) as Array<{
     id: string;
     complaint_id: string;
     actor_user_id: string;
@@ -732,12 +734,12 @@ export function getComplaintDetail(
   };
 }
 
-export function getNotificationsForUser(userId: string): {
+export async function getNotificationsForUser(userId: string): Promise<{
   items: NotificationItem[];
   unreadCount: number;
-} {
-  const db = ensureSeeded();
-  const rows = db
+}> {
+  const db = await ensureSeeded();
+  const rows = (await db
     .prepare(
       `
       SELECT id, type, title, message, link, is_read, created_at
@@ -747,7 +749,7 @@ export function getNotificationsForUser(userId: string): {
       LIMIT 50
     `,
     )
-    .all(userId) as Array<{
+    .all(userId)) as Array<{
     id: string;
     type: NotificationItem["type"];
     title: string;
@@ -773,9 +775,9 @@ export function getNotificationsForUser(userId: string): {
   };
 }
 
-export function getPortalStats() {
-  const db = ensureSeeded();
-  const counts = db
+export async function getPortalStats() {
+  const db = await ensureSeeded();
+  const counts = (await db
     .prepare(
       `
       SELECT
@@ -787,7 +789,7 @@ export function getPortalStats() {
         (SELECT COUNT(*) FROM complaints WHERE status = 'Resolved') AS resolved_complaints
     `,
     )
-    .get() as {
+    .get()) as {
     total_students: number;
     active_users: number;
     total_subjects: number;
@@ -796,7 +798,7 @@ export function getPortalStats() {
     resolved_complaints: number;
   };
 
-  const students = db
+  const students = (await db
     .prepare(
       `
       SELECT
@@ -817,7 +819,7 @@ export function getPortalStats() {
       ORDER BY u.is_demo DESC, u.created_at ASC
     `,
     )
-    .all() as Array<{
+    .all()) as Array<{
     id: string;
     full_name: string;
     email: string;
